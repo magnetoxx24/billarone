@@ -274,6 +274,22 @@ function serieEnTablero(): { serie: Serie; viva: boolean } | null {
   return cerradas[0] ? { serie: cerradas[0], viva: false } : null;
 }
 
+function fuegos(): string {
+  const colores = ["#fff", "#ff4d1c", "#ff2f86", "#ffe566", "#3a4f9c", "#7dae3a"];
+  const piezas = Array.from({ length: 22 }, (_, i) => {
+    const ang = (Math.PI * 2 * i) / 22;
+    const dist = 48 + (i % 5) * 18;
+    const x = Math.round(Math.cos(ang) * dist);
+    const y = Math.round(Math.sin(ang) * dist * 0.9);
+    const color = colores[i % colores.length];
+    const delay = ((i % 4) * 0.045).toFixed(2);
+    const ancho = i % 2 === 0 ? 7 : 12;
+    const alto = i % 3 === 0 ? 12 : 7;
+    return `<i style="--x:${x}px;--y:${y}px;--c:${color};--d:${delay}s;width:${ancho}px;height:${alto}px"></i>`;
+  }).join("");
+  return `<span class="fuegos" aria-hidden="true">${piezas}</span>`;
+}
+
 function tablero(serie: Serie, viva: boolean, corto = false): string {
   const a = jugador(serie.player_a);
   const b = jugador(serie.player_b);
@@ -297,7 +313,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
     : "";
   const corona = !viva && serie.winner_id
-    ? `<p class="corona">Ganó ${esc(cartel(jugador(serie.winner_id)))}</p>`
+    ? `<p class="corona">${fuegos()}<span class="corona-texto">Ganó ${esc(cartel(jugador(serie.winner_id)))}</span></p>`
     : "";
   const franja = casillas || corona
     ? `<div class="franja">${corona}<ol class="casillas" aria-label="Racks jugados, en orden">${casillas}</ol>${deshacer}</div>`
