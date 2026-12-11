@@ -263,11 +263,13 @@ function pizarra(): string {
       <p class="quiet">La mesa está libre</p>
     </section>`;
   }
-  const cola = puesta ? programadas : programadas.slice(1);
-  const sigue = cola.length
-    ? `<h2>${esc(tituloDia)}</h2>${cola.map(filaSerie).join("")}`
-    : `<h2>${esc(tituloDia)}</h2><p class="meta" style="padding:0 16px">No hay otra serie con hora este día.</p>`;
-  const hechos = resultados.length ? `<h2>Resultados</h2>${resultados.map(filaSerie).join("")}` : "";
+  const cola = programadas.slice(1);
+  const sigue = puesta
+    ? ""
+    : cola.length
+      ? `<h2>${esc(tituloDia)}</h2>${cola.map(filaSerie).join("")}`
+      : `<h2>${esc(tituloDia)}</h2><p class="meta" style="padding:0 16px">No hay otra serie con hora este día.</p>`;
+  const hechos = puesta || !resultados.length ? "" : `<h2>Resultados</h2>${resultados.map(filaSerie).join("")}`;
   return chrome(`${cabeza}${sigue}${hechos}`, "pizarra");
 }
 
