@@ -63,7 +63,7 @@ function jugador(id: number): Jugador {
 
 function linea(p: Jugador): string {
   const nick = apodo(p);
-  return nick ? `${esc(nombre(p))}<span class="fine"> ${esc(nick)}</span>` : esc(nombre(p));
+  return nick ? `${esc(nombre(p))} (${esc(nick)})` : esc(nombre(p));
 }
 
 function cuando(iso: string | null): string {
@@ -205,7 +205,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const a = jugador(serie.player_a);
   const b = jugador(serie.player_b);
   const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
-    const cuerpo = `<span class="nombre">${esc(nombre(persona))}</span>${apodo(persona) ? `<span class="nick-split">${esc(apodo(persona))}</span>` : ""}<span class="puntos">${racks}</span>`;
+    const cuerpo = `<span class="nombre">${esc(nombre(persona))}${apodo(persona) ? ` (${esc(apodo(persona))})` : ""}</span><span class="puntos">${racks}</span>`;
     const tacto = viva && admin
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
@@ -256,7 +256,7 @@ function pizarra(): string {
       <p class="kicker">Siguiente en la mesa</p>
       <p class="quiet">${esc(cuando(next.scheduled_start))}</p>
       <p>${linea(jugador(next.player_a))}</p>
-      <p class="fine">${linea(jugador(next.player_b))}</p>
+      <p>${linea(jugador(next.player_b))}</p>
     </a>`;
   } else {
     cabeza = `<section class="hero">
@@ -278,7 +278,7 @@ function rankingVista(): string {
   const rows = estado!.ranking
     .map((fila, index) => `<a class="row${hubo && index < estado!.torneo.prize_places ? " podio" : ""}" href="#/calendario" data-jugador="${fila.id}">
       <span class="pos">${index + 1}</span>
-      <span class="stack"><p>${esc(nombre(fila))}</p><p class="fine">${apodo(fila) ? `${esc(apodo(fila))}. ` : ""}${balance(fila.id)}</p></span>
+      <span class="stack"><p>${linea(fila)}</p><p class="fine">${balance(fila.id)}</p></span>
       <span class="scorepair">${fila.won}</span>
     </a>`)
     .join("");
