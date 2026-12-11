@@ -206,11 +206,21 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const b = jugador(serie.player_b);
   const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
     const cuerpo = `<span class="nombre">${esc(nombre(persona))}</span>${apodo(persona) ? `<span class="nick-split">${esc(apodo(persona))}</span>` : ""}<span class="puntos">${racks}</span>`;
+    const tacto = viva && admin
+      ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
+      : `<div class="tacto">${cuerpo}</div>`;
+    const suyos = estado!.racks
+      .filter((rack) => rack.serie_id === serie.id && rack.winner_id === persona.id)
+      .sort((x, y) => x.n - y.n);
+    const pips = suyos.length
+      ? `<div class="pips">${suyos
+          .map((rack) => `<button class="pip" type="button" aria-label="Rack ${rack.n}, lo ganó ${esc(nombre(persona))}">${rack.n}</button>`)
+          .join("")}</div>`
+      : "";
     const clase = `mitad ${lado}${gano ? " gano" : ""}`;
-    if (viva && admin) {
-      return `<button class="${clase}" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`;
-    }
-    return `<div class="${clase}">${cuerpo}</div>`;
+    return lado === "azul"
+      ? `<div class="${clase}">${pips}${tacto}</div>`
+      : `<div class="${clase}">${tacto}${pips}</div>`;
   };
   const racks = serie.racks_a + serie.racks_b;
   const deshacer = admin && racks > 0
@@ -596,7 +606,7 @@ app.addEventListener("click", (event) => {
     filtro = Number(jugadorLink.dataset.jugador);
   }
   const target = (event.target as HTMLElement).closest("button");
-  if (!target) return;
+  if (!target || target.classList.contains("pip")) return;
   if (target.id === "quita-resultado" || target.dataset.resultado) {
     const select = document.getElementById("resultado") as HTMLSelectElement | null;
     const option = select?.selectedOptions[0];
