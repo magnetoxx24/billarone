@@ -225,7 +225,7 @@ function serieEnTablero(): { serie: Serie; viva: boolean } | null {
 function tablero(serie: Serie, viva: boolean, corto = false): string {
   const a = jugador(serie.player_a);
   const b = jugador(serie.player_b);
-  const mitad = (lado: "azul" | "rojo", persona: Jugador, racks: number, gano: boolean) => {
+  const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
     const cuerpo = `<span class="nombre">${esc(cartel(persona))}</span><span class="puntos">${racks}</span>`;
     const tacto = viva && enMesa()
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
@@ -238,7 +238,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const casillas = jugados
     .map((rack) => {
       const deA = rack.winner_id === a.id;
-      return `<li class="${deA ? "azul" : "rojo"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
+      return `<li class="${deA ? "azul" : "verde"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
     })
     .join("");
   const deshacer = enMesa() && jugados.length > 0
@@ -253,7 +253,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const sacar = viva && enMesa() && jugados.length === 0
     ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
     : "";
-  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("rojo", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
 }
 
 function pizarra(): string {
@@ -856,6 +856,15 @@ app.addEventListener("submit", (event) => {
     });
   }
 });
+
+function postura() {
+  const tipo = screen.orientation?.type ?? "";
+  document.documentElement.classList.toggle("acostado", tipo.startsWith("landscape") || window.innerWidth > window.innerHeight);
+}
+
+postura();
+window.addEventListener("resize", postura);
+window.addEventListener("orientationchange", postura);
 
 window.addEventListener("hashchange", () => {
   error = "";

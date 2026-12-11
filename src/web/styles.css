@@ -529,7 +529,7 @@ input, select {
   justify-content: center;
   gap: 8px;
   color: #fff;
-  background: #2f74e8;
+  background: #3a4f9c;
   text-align: center;
 }
 
@@ -550,7 +550,7 @@ input, select {
   gap: 2px;
 }
 
-.split .mitad.rojo { background: #e23d68; }
+.split .mitad.verde { background: #7dae3a; }
 
 .franja {
   display: flex;
@@ -584,8 +584,8 @@ input, select {
   font-weight: 700;
 }
 
-.casillas li.azul { background: #2f74e8; }
-.casillas li.rojo { background: #9e2348; }
+.casillas li.azul { background: #3a4f9c; }
+.casillas li.verde { background: #24561b; }
 
 .split.cerrado .mitad:not(.gano) { filter: brightness(0.62); }
 
@@ -691,64 +691,56 @@ input, select {
   .list .row { margin: 0; }
 }
 
-@media (orientation: landscape) {
-  .sheet.en-juego {
-    width: 100%;
-    max-width: none;
-  }
+html.acostado .sheet.en-juego {
+  width: 100%;
+  max-width: none;
+}
 
-  .sheet.en-juego .top,
-  .sheet.en-juego .nav { display: none; }
+html.acostado .sheet.en-juego .top,
+html.acostado .sheet.en-juego .nav { display: none; }
 
-  .sheet.en-juego main { padding: 0; }
+html.acostado .sheet.en-juego main { padding: 0; }
 
-  .sheet.en-juego .split,
-  .sheet.en-juego .split.con-franja {
-    min-height: 100dvh;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr auto;
-  }
+html.acostado .sheet.en-juego .split,
+html.acostado .sheet.en-juego .split.con-franja {
+  height: 100dvh;
+  min-height: 100dvh;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
 
-  .sheet.en-juego .split:not(.con-franja) { grid-template-rows: 1fr; }
+html.acostado .sheet.en-juego .mitad.azul {
+  grid-area: 1 / 1;
+  padding-left: max(16px, env(safe-area-inset-left));
+}
 
-  .sheet.en-juego .mitad.azul {
-    grid-column: 1;
-    grid-row: 1;
-    padding-left: max(16px, env(safe-area-inset-left));
-  }
+html.acostado .sheet.en-juego .mitad.verde {
+  grid-area: 1 / 2;
+  padding-right: max(16px, env(safe-area-inset-right));
+}
 
-  .sheet.en-juego .mitad.rojo {
-    grid-column: 2;
-    grid-row: 1;
-    padding-right: max(16px, env(safe-area-inset-right));
-  }
+html.acostado .sheet.en-juego .franja {
+  grid-area: 2 / 1 / 3 / 3;
+  flex-wrap: nowrap;
+  padding: 6px 12px;
+}
 
-  .sheet.en-juego .franja {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    flex-wrap: nowrap;
-    padding: 6px 12px;
-  }
+html.acostado .sheet.en-juego .casillas { flex-wrap: nowrap; }
 
-  .sheet.en-juego .casillas { flex-wrap: nowrap; }
+html.acostado .sheet.en-juego .nombre { font-size: clamp(28px, 6vh, 44px); }
 
-  .sheet.en-juego .tacto { padding-top: 6vh; }
+html.acostado .sheet.en-juego .puntos { font-size: clamp(112px, 34vh, 200px); }
 
-  .sheet.en-juego .nombre { font-size: clamp(28px, 6vh, 44px); }
-
-  .sheet.en-juego .puntos { font-size: clamp(120px, 36vh, 210px); }
-
-  .sheet.en-juego .circulo {
-    position: absolute;
-    left: 50%;
-    top: 46%;
-    z-index: 2;
-    width: 52px;
-    height: 52px;
-    margin: 0;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  }
+html.acostado .sheet.en-juego .circulo {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  z-index: 2;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
