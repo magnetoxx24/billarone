@@ -517,6 +517,8 @@ input, select {
 .split.corto { min-height: 520px; }
 
 .split .mitad {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: 0;
   margin: 0;
@@ -534,6 +536,8 @@ input, select {
 }
 
 .split .tacto {
+  position: relative;
+  z-index: 1;
   flex: 1;
   width: 100%;
   min-height: 0;
@@ -551,6 +555,62 @@ input, select {
 }
 
 .split .mitad.verde { background: #7dae3a; }
+
+.tiro {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 6%;
+  height: 34%;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tiro .figura { width: 100%; height: 100%; display: block; }
+
+.mitad.verde .tiro .figura { transform: scaleX(-1); }
+
+.mitad.anota .tiro { animation: tiro-entra 1.15s ease-out both; }
+
+.mitad.verde.anota .tiro { animation-name: tiro-entra-izq; }
+
+.mitad.anota .tiro-taco {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: taco-va 0.55s ease-in;
+}
+
+.mitad.anota .tiro-bola {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bola-va 0.65s ease-out 0.32s both;
+}
+
+@keyframes tiro-entra {
+  0% { opacity: 0; transform: translateX(0); }
+  18% { opacity: 0.92; }
+  72% { opacity: 0.92; transform: translateX(8%); }
+  100% { opacity: 0; transform: translateX(14%); }
+}
+
+@keyframes tiro-entra-izq {
+  0% { opacity: 0; transform: translateX(0); }
+  18% { opacity: 0.92; }
+  72% { opacity: 0.92; transform: translateX(-8%); }
+  100% { opacity: 0; transform: translateX(-14%); }
+}
+
+@keyframes taco-va {
+  0% { transform: translateX(-16px); }
+  68% { transform: translateX(12px); }
+  100% { transform: translateX(6px); }
+}
+
+@keyframes bola-va {
+  0% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(26px); opacity: 0; }
+}
 
 .franja {
   display: flex;

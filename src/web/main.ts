@@ -45,6 +45,9 @@ let filtro = 0;
 let snapshot = "";
 let anotando = false;
 let cintaPaso = 0;
+let marco: { id: number; a: number; b: number } | null = null;
+
+const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 200 90"><g fill="currentColor"><rect x="8" y="62" width="184" height="6" rx="1"/><rect x="24" y="68" width="6" height="16"/><rect x="164" y="68" width="6" height="16"/><circle class="tiro-bola" cx="156" cy="54" r="8"/><rect class="tiro-taco" x="46" y="51" width="96" height="4" rx="2"/><circle cx="48" cy="24" r="11"/><path d="M38 38 92 52 86 62 34 50z"/><path d="M40 48 28 72 40 74 54 52z"/><path d="M70 50 96 78 106 74 78 46z"/></g></svg></span>`;
 let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
 
 const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
@@ -279,7 +282,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     const tacto = viva && enMesa()
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
-    return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}</div>`;
+    return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}${figuraTiro}</div>`;
   };
   const jugados = estado!.racks
     .filter((rack) => rack.serie_id === serie.id)
@@ -643,6 +646,7 @@ function dibujar() {
   const enJuego = route.name === "pizarra" && body.includes('class="split');
   app.classList.toggle("en-juego", enJuego);
   void mantenerPantalla(enJuego);
+  celebrarTiro();
   if (pedirOperador) {
     pedirOperador = false;
     document.querySelector<HTMLInputElement>("#login-operador input")?.focus();
@@ -913,6 +917,25 @@ app.addEventListener("submit", (event) => {
     });
   }
 });
+
+function celebrarTiro() {
+  const puesta = estado ? serieEnTablero() : null;
+  if (!puesta) {
+    marco = null;
+    return;
+  }
+  const actual = { id: puesta.serie.id, a: puesta.serie.racks_a, b: puesta.serie.racks_b };
+  const antes = marco;
+  marco = actual;
+  if (!antes || antes.id !== actual.id) return;
+  const lado = actual.a > antes.a ? "azul" : actual.b > antes.b ? "verde" : "";
+  if (!lado) return;
+  const mitad = app.querySelector(`.split .mitad.${lado}`);
+  if (!(mitad instanceof HTMLElement)) return;
+  mitad.classList.remove("anota");
+  void mitad.offsetWidth;
+  mitad.classList.add("anota");
+}
 
 async function mantenerPantalla(activa: boolean) {
   const nav = navigator as Navigator & {
