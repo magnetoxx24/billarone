@@ -227,6 +227,87 @@ h2 {
 
 .block > .btn, .block > .ghost, .block > .ok, .block > .texty { width: 100%; }
 
+.marcador {
+  display: grid;
+  gap: 8px;
+  padding: 2px 6px 6px 10px;
+}
+
+.marcador p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+}
+
+.marcador span { font-size: 18px; }
+
+.marcador strong {
+  font-family: var(--black);
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.scorer > .btn { min-height: 42px; padding: 8px 14px; }
+
+.cita {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0 16px 8px;
+  padding: 14px 14px 14px 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.cita p { margin: 0; }
+
+.cita .cita-hora {
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.cita-a { font-size: 17px; line-height: 1.25; }
+
+.cita .cita-b {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.cita .btn {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 15px;
+  justify-self: end;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-left: 4px;
+}
+
+.acciones > .btn,
+.acciones > .ghost,
+.acciones > .texty {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 
 input, select {

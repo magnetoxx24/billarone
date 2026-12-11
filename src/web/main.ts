@@ -372,9 +372,11 @@ function adminVista(): string {
   const torneo = estado!.torneo;
   const live = estado!.series.find((serie) => serie.status === "en_curso");
   const scorer = live
-    ? `<h2>En la mesa</h2><div class="block">
-        <p>${esc(nombre(jugador(live.player_a)))} ${live.racks_a}</p>
-        <p>${esc(nombre(jugador(live.player_b)))} ${live.racks_b}</p>
+    ? `<h2>En la mesa</h2><div class="block scorer">
+        <div class="marcador">
+          <p><span>${esc(nombre(jugador(live.player_a)))}</span><strong>${live.racks_a}</strong></p>
+          <p><span>${esc(nombre(jugador(live.player_b)))}</span><strong>${live.racks_b}</strong></p>
+        </div>
         <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_a}">Rack para ${esc(nombre(jugador(live.player_a)))}</button>
         <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_b}">Rack para ${esc(nombre(jugador(live.player_b)))}</button>
         <div class="pair">
@@ -399,7 +401,14 @@ function adminVista(): string {
     : `<p class="meta" style="padding:0 16px">Nadie ha pedido hora.</p>`;
   const programadas = estado!.series.filter((serie) => serie.status === "programado");
   const progHtml = programadas
-    .map((serie) => `<div class="row"><span class="stack"><p>${esc(nombre(jugador(serie.player_a)))}</p><p class="fine">${esc(nombre(jugador(serie.player_b)))}</p><p class="fine">${esc(cuando(serie.scheduled_start))}</p></span><button class="btn" type="button" data-abrir="${serie.id}">Abrir</button></div>`)
+    .map((serie) => `<article class="cita">
+        <div>
+          <p class="cita-hora">${esc(cuando(serie.scheduled_start))}</p>
+          <p class="cita-a">${esc(nombre(jugador(serie.player_a)))}</p>
+          <p class="cita-b">${esc(nombre(jugador(serie.player_b)))}</p>
+        </div>
+        <button class="btn" type="button" data-abrir="${serie.id}">Abrir</button>
+      </article>`)
     .join("");
   const abrirOpciones = estado!.series
     .filter((serie) => serie.status === "pendiente" || serie.status === "solicitado" || serie.status === "programado")
@@ -465,10 +474,12 @@ function adminVista(): string {
     <form class="block" id="gestionar">
       <label>Serie<select name="serie" id="gestionar-serie">${gestionarOpciones}</select></label>
       <label>Día y hora<input type="datetime-local" name="start" id="gestionar-hora" value="${gestionarHora ? esc(toInput(gestionarHora)) : ""}" required></label>
-      <button class="btn" type="submit">Programar o mover</button>
-      <button class="ghost" type="button" id="cancelar-serie">Cancelar la hora</button>
-      <button class="ghost" type="button" id="sacar-serie">Sacar de la mesa</button>
-      <button class="texty" type="button" id="eliminar-serie">Eliminar la serie</button>
+      <div class="acciones">
+        <button class="btn" type="submit">Programar o mover</button>
+        <button class="ghost" type="button" id="cancelar-serie">Cancelar la hora</button>
+        <button class="ghost" type="button" id="sacar-serie">Sacar de la mesa</button>
+        <button class="texty" type="button" id="eliminar-serie">Eliminar la serie</button>
+      </div>
     </form>
     <h2>Torneo</h2>
     <form class="block" id="torneo">
