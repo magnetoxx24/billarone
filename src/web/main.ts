@@ -34,6 +34,7 @@ let foco = 0;
 let rival = 0;
 let filtro = 0;
 let snapshot = "";
+let anotando = false;
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, (char) =>
@@ -183,42 +184,51 @@ function balance(id: number): string {
   return `${veces(won, "ganada", "ganadas")}, ${veces(lost, "perdida", "perdidas")}`;
 }
 
-function tablero(serie: Serie, viva: boolean): string {
+function serieEnTablero(): { serie: Serie; viva: boolean } | null {
+  const live = estado!.series.find((serie) => serie.status === "en_curso");
+  if (live) return { serie: live, viva: true };
+  const hoy = claveDia(new Date().toISOString());
+  const ultimo = new Map<number, number>();
+  for (const rack of estado!.racks) {
+    ultimo.set(rack.serie_id, Math.max(ultimo.get(rack.serie_id) ?? 0, rack.id));
+  }
+  const cerradas = estado!.series.filter((serie) => {
+    if (serie.status !== "finalizado" || !serie.winner_id) return false;
+    if (serie.racks_a + serie.racks_b === 0) return false;
+    return !serie.scheduled_start || claveDia(serie.scheduled_start) === hoy;
+  });
+  cerradas.sort((a, b) => (ultimo.get(b.id) ?? 0) - (ultimo.get(a.id) ?? 0));
+  return cerradas[0] ? { serie: cerradas[0], viva: false } : null;
+}
+
+function tablero(serie: Serie, viva: boolean, corto = false): string {
   const a = jugador(serie.player_a);
   const b = jugador(serie.player_b);
-  const leadA = serie.racks_a > serie.racks_b ? " lead" : "";
-  const leadB = serie.racks_b > serie.racks_a ? " lead" : "";
-  const botones = viva && admin
-    ? `<div class="block">
-        <button class="btn" type="button" data-anotar="${serie.id}" data-winner="${serie.player_a}">Rack para ${esc(nombre(a))}</button>
-        <button class="btn" type="button" data-anotar="${serie.id}" data-winner="${serie.player_b}">Rack para ${esc(nombre(b))}</button>
-        ${serie.racks_a + serie.racks_b > 0 ? `<button class="texty" type="button" data-corregir="${serie.id}">Deshacer el último rack</button>` : ""}
-      </div>`
+  const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
+    const cuerpo = `<span class="nombre">${esc(nombre(persona))}</span>${apodo(persona) ? `<span class="nick-split">${esc(apodo(persona))}</span>` : ""}<span class="puntos">${racks}</span>`;
+    const clase = `mitad ${lado}${gano ? " gano" : ""}`;
+    if (viva && admin) {
+      return `<button class="${clase}" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`;
+    }
+    return `<div class="${clase}">${cuerpo}</div>`;
+  };
+  const racks = serie.racks_a + serie.racks_b;
+  const deshacer = admin && racks > 0
+    ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
     : "";
-  const racks = estado!.racks.filter((rack) => rack.serie_id === serie.id);
-  const lista = racks.length
-    ? `<h2>Racks</h2><ol class="racklist">${racks
-        .map((rack) => `<li><span>Rack ${rack.n}</span><span>${esc(nombre(jugador(rack.winner_id)))}</span></li>`)
-        .join("")}</ol>`
+  const corona = !viva && serie.winner_id
+    ? `<p class="corona">Ganó ${esc(nombre(jugador(serie.winner_id)))}</p>`
     : "";
-  const ficha = (id: number) =>
-    `<div class="row plain"><span class="stack"><p>${linea(jugador(id))}</p><p class="fine">${balance(id)}</p></span></div>`;
-  const pie = viva
-    ? `En la mesa, a ${estado!.torneo.race_to}. Quien mira desde otro teléfono ve el mismo marcador.`
-    : `Cerrada, ganó ${esc(nombre(jugador(serie.winner_id ?? 0)))}`;
-  return `<section class="hero duel" aria-live="polite">
-      <div class="side"><p class="who">${esc(nombre(a))}</p><p class="nick">${esc(apodo(a))}</p><p class="num${leadA}">${serie.racks_a}</p></div>
-      <div class="side"><p class="who">${esc(nombre(b))}</p><p class="nick">${esc(apodo(b))}</p><p class="num${leadB}">${serie.racks_b}</p></div>
-    </section>
-    <p class="meta" style="padding:0 16px">${pie}</p>
-    ${botones}
-    ${lista}
-    <h2>En el torneo</h2>
-    ${ficha(serie.player_a)}${ficha(serie.player_b)}`;
+  const eje = corona || deshacer ? `<div class="eje">${corona}${deshacer}</div>` : "";
+  const sacar = viva && admin && racks === 0
+    ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
+    : "";
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${eje}</section>${sacar}`;
 }
 
 function pizarra(): string {
-  const live = estado!.series.find((serie) => serie.status === "en_curso");
+  const puesta = serieEnTablero();
+  const live = puesta?.viva ? puesta.serie : undefined;
   const ancla = live?.scheduled_start ? claveDia(live.scheduled_start) : claveDia(new Date().toISOString());
   const tituloDia = live?.scheduled_start ? dia(live.scheduled_start) : dia(new Date().toISOString());
   const delDia = (serie: Serie) => Boolean(serie.scheduled_start && claveDia(serie.scheduled_start) === ancla);
@@ -226,11 +236,11 @@ function pizarra(): string {
     .filter((serie) => serie.status === "programado" && delDia(serie))
     .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
   const resultados = estado!.series
-    .filter((serie) => serie.status === "finalizado" && delDia(serie) && serie.id !== live?.id)
+    .filter((serie) => serie.status === "finalizado" && delDia(serie) && serie.id !== puesta?.serie.id)
     .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
   let cabeza = "";
-  if (live) {
-    cabeza = tablero(live, true);
+  if (puesta) {
+    cabeza = tablero(puesta.serie, puesta.viva);
   } else if (programadas[0]) {
     const next = programadas[0];
     cabeza = `<a class="hero" href="#/serie/${next.id}">
@@ -244,7 +254,7 @@ function pizarra(): string {
       <p class="quiet">La mesa está libre</p>
     </section>`;
   }
-  const cola = live ? programadas : programadas.slice(1);
+  const cola = puesta ? programadas : programadas.slice(1);
   const sigue = cola.length
     ? `<h2>${esc(tituloDia)}</h2>${cola.map(filaSerie).join("")}`
     : `<h2>${esc(tituloDia)}</h2><p class="meta" style="padding:0 16px">No hay otra serie con hora este día.</p>`;
@@ -371,21 +381,8 @@ function adminVista(): string {
   }
   const torneo = estado!.torneo;
   const live = estado!.series.find((serie) => serie.status === "en_curso");
-  const scorer = live
-    ? `<h2>En la mesa</h2><div class="block scorer">
-        <div class="marcador">
-          <p><span>${esc(nombre(jugador(live.player_a)))}</span><strong>${live.racks_a}</strong></p>
-          <p><span>${esc(nombre(jugador(live.player_b)))}</span><strong>${live.racks_b}</strong></p>
-        </div>
-        <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_a}">Rack para ${esc(nombre(jugador(live.player_a)))}</button>
-        <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_b}">Rack para ${esc(nombre(jugador(live.player_b)))}</button>
-        <div class="pair">
-          <button class="ghost" type="button" data-deshacer="${live.id}">Deshacer</button>
-          <button class="ghost" type="button" data-cerrar="${live.id}">Cerrar</button>
-        </div>
-        ${live.racks_a + live.racks_b === 0 ? `<button class="texty" type="button" data-sacar="${live.id}">Sacar de la mesa</button>` : ""}
-      </div>`
-    : "";
+  const puesta = serieEnTablero();
+  const scorer = puesta ? tablero(puesta.serie, puesta.viva, true) : "";
   const pedidos = estado!.series.filter((serie) => serie.status === "solicitado");
   const pedidosHtml = pedidos.length
     ? pedidos
@@ -539,6 +536,7 @@ function dibujar() {
               : pizarra();
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   app.innerHTML = body;
+  app.classList.toggle("en-juego", route.name === "pizarra" && body.includes('class="split'));
   if (focused) document.getElementById(focused)?.focus();
 }
 
@@ -616,10 +614,14 @@ app.addEventListener("click", (event) => {
   const anotar = target.dataset.anotar;
   const corregir = target.dataset.corregir;
   if (anotar || corregir) {
+    if (anotando) return;
+    anotando = true;
     const path = anotar ? `/api/series/${anotar}/rack` : `/api/series/${corregir}/deshacer`;
     const body = anotar ? { winnerId: Number(target.dataset.winner) } : undefined;
     void post(path, body).then(async (data) => {
       if (data) await cargar();
+    }).finally(() => {
+      anotando = false;
     });
     return;
   }

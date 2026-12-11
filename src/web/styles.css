@@ -469,6 +469,104 @@ input, select {
 
 .racklist li:first-child { border-top: 0; }
 
+.sheet.en-juego .banner,
+.sheet.en-juego .rule { display: none; }
+
+.sheet.en-juego .top { padding-bottom: 8px; }
+
+.sheet.en-juego main { padding: 0 0 8px; }
+
+.split {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-height: calc(100dvh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: 0;
+}
+
+.split.corto { min-height: 520px; }
+
+.split .mitad {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 28px 24px 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #fff;
+  background: #3a4f9c;
+  text-align: center;
+}
+
+.split .mitad.verde { background: #7dae3a; }
+
+.split.cerrado .mitad:not(.gano) { filter: brightness(0.62); }
+
+.split .nombre {
+  font-size: clamp(26px, 7vw, 40px);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.split .nick-split {
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+.split .puntos {
+  margin-top: 8px;
+  font-family: var(--black);
+  font-size: clamp(108px, 30vw, 168px);
+  line-height: 0.82;
+  letter-spacing: -0.05em;
+}
+
+.eje {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  transform: translate(-50%, -50%);
+}
+
+.corona {
+  margin: 0;
+  max-width: min(280px, 78vw);
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: #102014;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.circulo {
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #1c2430;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+.bajo-split { margin: 10px 16px 0; text-align: center; }
+
 @media (min-width: 700px) {
   .sheet { width: min(760px, calc(100% - 32px)); }
   .title { font-size: 36px; }
