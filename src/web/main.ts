@@ -1,0 +1,726 @@
+import { apodo, nombre, type Jugador, type Serie } from "../server/ranking.ts";
+
+const TZ = "America/Santo_Domingo";
+
+type Torneo = {
+  name: string;
+  modality: string;
+  venue: string;
+  starts_on: string;
+  ends_on: string;
+  race_to: number;
+  prize_places: number;
+};
+
+type Rack = { id: number; serie_id: number; n: number; winner_id: number };
+type Fila = Jugador & { won: number; diff: number; played: number; pending: number; racksFor: number; racksAgainst: number };
+
+type Estado = {
+  torneo: Torneo;
+  jugadores: Jugador[];
+  series: Serie[];
+  racks: Rack[];
+  ranking: Fila[];
+};
+
+type Vista = "pizarra" | "ranking" | "calendario" | "pedir" | "serie" | "admin";
+
+const app = document.querySelector("#app") as HTMLElement;
+let estado: Estado | null = null;
+let admin = false;
+let error = "";
+let note = "";
+let foco = 0;
+let rival = 0;
+let filtro = 0;
+let snapshot = "";
+
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, (char) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
+  );
+}
+
+function vista(): { name: Vista; id: number } {
+  const hash = location.hash.replace(/^#\/?/, "");
+  if (hash.startsWith("serie/")) return { name: "serie", id: Number(hash.split("/")[1]) };
+  if (hash === "ranking" || hash === "calendario" || hash === "pedir" || hash === "admin") {
+    return { name: hash, id: 0 };
+  }
+  return { name: "pizarra", id: 0 };
+}
+
+function jugador(id: number): Jugador {
+  return estado!.jugadores.find((item) => item.id === id) ?? {
+    id,
+    name: "Jugador",
+    nickname: null,
+    nationality: null,
+    active: 1,
+  };
+}
+
+function linea(p: Jugador): string {
+  const nick = apodo(p);
+  return nick ? `${esc(nombre(p))}<span class="fine"> ${esc(nick)}</span>` : esc(nombre(p));
+}
+
+function cuando(iso: string | null): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("es-DO", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TZ,
+  }).format(new Date(iso));
+}
+
+function dia(iso: string): string {
+  return new Intl.DateTimeFormat("es-DO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: TZ,
+  }).format(new Date(iso));
+}
+
+function toInput(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("year")}-${pick("month")}-${pick("day")}T${pick("hour")}:${pick("minute")}`;
+}
+
+function fromInput(value: string): string {
+  return new Date(`${value}:00-04:00`).toISOString();
+}
+
+function icon(path: string): string {
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${path}</svg>`;
+}
+
+const icons = {
+  pizarra: icon('<rect x="4" y="5" width="16" height="14"/><path d="M8 12h8M8 16h5"/>'),
+  ranking: icon('<path d="M5 7h14M5 12h10M5 17h6"/>'),
+  calendario: icon('<rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M8 3v4M16 3v4"/>'),
+  pedir: icon('<circle cx="12" cy="12" r="7"/><path d="M12 9v4l2 2"/>'),
+};
+
+function nav(actual: Vista): string {
+  const item = (id: Vista, label: string) =>
+    `<a href="#/${id === "pizarra" ? "" : id}" ${actual === id ? 'aria-current="page"' : ""}>${icons[id]}<span>${label}</span></a>`;
+  const extra = admin ? `${item("calendario", "Calendario")}${item("pedir", "Pedir")}` : "";
+  return `<nav class="nav">${item("pizarra", "Pizarra")}${item("ranking", "Ranking")}${extra}</nav>`;
+}
+
+function chrome(body: string, actual: Vista): string {
+  const torneo = estado!.torneo;
+  return `
+    <header class="top">
+      <a href="#/" aria-label="M24 Billar"><img src="/simbolo.svg" alt="" width="44" height="44"></a>
+      <a class="adminlink" href="#/admin">Admin</a>
+      <div class="banner">
+        <p class="title">${esc(torneo.name)}</p>
+        <p class="sub">Modalidad ${esc(torneo.modality)}</p>
+        <p class="sub">Se juega serie a ${torneo.race_to} ${torneo.race_to === 1 ? "rack" : "racks"}</p>
+      </div>
+    </header>
+    <div class="rule"></div>
+    <main>
+      ${error ? `<p class="alert" role="alert">${esc(error)}</p>` : ""}
+      ${note ? `<p class="note" role="status">${esc(note)}</p>` : ""}
+      ${body}
+    </main>
+    ${nav(actual)}
+  `;
+}
+
+function filaSerie(serie: Serie): string {
+  const hora = serie.scheduled_start || serie.proposed_start;
+  const marca =
+    serie.status === "finalizado" && serie.winner_id && serie.racks_a + serie.racks_b === 0
+      ? `<span class="fine">Ganó ${esc(nombre(jugador(serie.winner_id)))}</span>`
+      : serie.racks_a + serie.racks_b > 0 || serie.status === "finalizado"
+        ? `<span class="scorepair">${serie.racks_a}–${serie.racks_b}</span>`
+        : "";
+  return `<a class="row hora" href="#/serie/${serie.id}">
+    <span class="pos">${hora ? esc(new Intl.DateTimeFormat("es-DO", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(hora))) : ""}</span>
+    <span class="stack"><p>${linea(jugador(serie.player_a))}</p><p class="fine">${linea(jugador(serie.player_b))}</p></span>
+    ${marca}
+  </a>`;
+}
+
+function claveDia(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
+function veces(n: number, uno: string, varios: string): string {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+function balance(id: number): string {
+  const won = estado!.ranking.find((fila) => fila.id === id)?.won ?? 0;
+  const lost = estado!.series.filter(
+    (serie) =>
+      serie.status === "finalizado" &&
+      (serie.player_a === id || serie.player_b === id) &&
+      serie.winner_id !== id,
+  ).length;
+  return `${veces(won, "ganada", "ganadas")}, ${veces(lost, "perdida", "perdidas")}`;
+}
+
+function tablero(serie: Serie, viva: boolean): string {
+  const a = jugador(serie.player_a);
+  const b = jugador(serie.player_b);
+  const leadA = serie.racks_a > serie.racks_b ? " lead" : "";
+  const leadB = serie.racks_b > serie.racks_a ? " lead" : "";
+  const botones = viva && admin
+    ? `<div class="block">
+        <button class="btn" type="button" data-anotar="${serie.id}" data-winner="${serie.player_a}">Rack para ${esc(nombre(a))}</button>
+        <button class="btn" type="button" data-anotar="${serie.id}" data-winner="${serie.player_b}">Rack para ${esc(nombre(b))}</button>
+        ${serie.racks_a + serie.racks_b > 0 ? `<button class="texty" type="button" data-corregir="${serie.id}">Deshacer el último rack</button>` : ""}
+      </div>`
+    : "";
+  const racks = estado!.racks.filter((rack) => rack.serie_id === serie.id);
+  const lista = racks.length
+    ? `<h2>Racks</h2><ol class="racklist">${racks
+        .map((rack) => `<li><span>Rack ${rack.n}</span><span>${esc(nombre(jugador(rack.winner_id)))}</span></li>`)
+        .join("")}</ol>`
+    : "";
+  const ficha = (id: number) =>
+    `<div class="row plain"><span class="stack"><p>${linea(jugador(id))}</p><p class="fine">${balance(id)}</p></span></div>`;
+  const pie = viva
+    ? `En la mesa, a ${estado!.torneo.race_to}. Quien mira desde otro teléfono ve el mismo marcador.`
+    : `Cerrada, ganó ${esc(nombre(jugador(serie.winner_id ?? 0)))}`;
+  return `<section class="hero duel" aria-live="polite">
+      <div class="side"><p class="who">${esc(nombre(a))}</p><p class="nick">${esc(apodo(a))}</p><p class="num${leadA}">${serie.racks_a}</p></div>
+      <div class="side"><p class="who">${esc(nombre(b))}</p><p class="nick">${esc(apodo(b))}</p><p class="num${leadB}">${serie.racks_b}</p></div>
+    </section>
+    <p class="meta" style="padding:0 16px">${pie}</p>
+    ${botones}
+    ${lista}
+    <h2>En el torneo</h2>
+    ${ficha(serie.player_a)}${ficha(serie.player_b)}`;
+}
+
+function pizarra(): string {
+  const live = estado!.series.find((serie) => serie.status === "en_curso");
+  const ancla = live?.scheduled_start ? claveDia(live.scheduled_start) : claveDia(new Date().toISOString());
+  const tituloDia = live?.scheduled_start ? dia(live.scheduled_start) : dia(new Date().toISOString());
+  const delDia = (serie: Serie) => Boolean(serie.scheduled_start && claveDia(serie.scheduled_start) === ancla);
+  const programadas = estado!.series
+    .filter((serie) => serie.status === "programado" && delDia(serie))
+    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
+  const resultados = estado!.series
+    .filter((serie) => serie.status === "finalizado" && delDia(serie) && serie.id !== live?.id)
+    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
+  let cabeza = "";
+  if (live) {
+    cabeza = tablero(live, true);
+  } else if (programadas[0]) {
+    const next = programadas[0];
+    cabeza = `<a class="hero" href="#/serie/${next.id}">
+      <p class="kicker">Siguiente en la mesa</p>
+      <p class="quiet">${esc(cuando(next.scheduled_start))}</p>
+      <p>${linea(jugador(next.player_a))}</p>
+      <p class="fine">${linea(jugador(next.player_b))}</p>
+    </a>`;
+  } else {
+    cabeza = `<section class="hero">
+      <p class="quiet">La mesa está libre</p>
+    </section>`;
+  }
+  const cola = live ? programadas : programadas.slice(1);
+  const sigue = cola.length
+    ? `<h2>${esc(tituloDia)}</h2>${cola.map(filaSerie).join("")}`
+    : `<h2>${esc(tituloDia)}</h2><p class="meta" style="padding:0 16px">No hay otra serie con hora este día.</p>`;
+  const hechos = resultados.length ? `<h2>Resultados</h2>${resultados.map(filaSerie).join("")}` : "";
+  return chrome(`${cabeza}${sigue}${hechos}`, "pizarra");
+}
+
+function rankingVista(): string {
+  const hubo = estado!.series.some((serie) => serie.status === "finalizado");
+  const rows = estado!.ranking
+    .map((fila, index) => `<a class="row${hubo && index < estado!.torneo.prize_places ? " podio" : ""}" href="#/calendario" data-jugador="${fila.id}">
+      <span class="pos">${index + 1}</span>
+      <span class="stack"><p>${esc(nombre(fila))}</p><p class="fine">${apodo(fila) ? `${esc(apodo(fila))}. ` : ""}${balance(fila.id)}</p></span>
+      <span class="scorepair">${fila.won}</span>
+    </a>`)
+    .join("");
+  return chrome(`<section class="hero"><p class="kicker">Series ganadas</p><p class="quiet">${esc(estado!.torneo.modality)}</p><p class="meta">Si empatan, manda la diferencia de racks y después el cruce entre ellos.</p></section><h2>Tabla</h2><div class="list">${rows}</div>`, "ranking");
+}
+
+function calendario(): string {
+  const options = [`<option value="0">Todos</option>`]
+    .concat(estado!.jugadores.filter((item) => item.active).map((item) =>
+      `<option value="${item.id}" ${filtro === item.id ? "selected" : ""}>${esc(nombre(item))}</option>`,
+    ))
+    .join("");
+  let list = estado!.series.filter((serie) => serie.status !== "no_presentado");
+  if (filtro) list = list.filter((serie) => serie.player_a === filtro || serie.player_b === filtro);
+  const conHora = list
+    .filter((serie) => serie.scheduled_start || serie.status === "en_curso")
+    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
+  const sin = list.filter((serie) => !serie.scheduled_start && serie.status !== "en_curso" && serie.status !== "finalizado");
+  const groups = new Map<string, Serie[]>();
+  for (const serie of conHora) {
+    const key = serie.scheduled_start ? dia(serie.scheduled_start) : "En la mesa";
+    groups.set(key, [...(groups.get(key) ?? []), serie]);
+  }
+  let body = "";
+  for (const [key, series] of groups) {
+    body += `<h2>${esc(key)}</h2>${series.map(filaSerie).join("")}`;
+  }
+  if (sin.length && filtro) body += `<h2>Sin horario</h2>${sin.map(filaSerie).join("")}`;
+  const cerradas = list.filter((serie) => serie.status === "finalizado" && !serie.scheduled_start);
+  if (cerradas.length) body += `<h2>Resultados</h2>${cerradas.map(filaSerie).join("")}`;
+  if (!filtro && sin.length) {
+    body += `<p class="meta" style="padding:12px 16px">${sin.length} series sin horario. Elige un jugador para ver las suyas, o pídelas en Pedir.</p>`;
+  }
+  if (!body) body = `<section class="hero"><p class="quiet">Nada en este filtro</p></section>`;
+  return chrome(`<div class="block"><label>Ver las series de<select id="filtro">${options}</select></label></div>${body}`, "calendario");
+}
+
+function pedir(): string {
+  const activos = estado!.jugadores.filter((item) => item.active);
+  const botones = foco
+    ? `<button type="button" class="ghost" data-reset="1">Cambiar. Ahora está ${esc(nombre(jugador(foco)))}</button>`
+    : activos
+        .map((item) => `<button type="button" class="ghost" data-foco="${item.id}">${esc(nombre(item))}</button>`)
+        .join("");
+  let detalle = "";
+  if (foco) {
+    const propias = estado!.series.filter(
+      (serie) =>
+        (serie.player_a === foco || serie.player_b === foco) &&
+        (serie.status === "pendiente" || serie.status === "solicitado"),
+    );
+    if (!propias.length) {
+      detalle = `<p class="meta" style="padding:0 16px">No te quedan series por pedir.</p>`;
+    } else {
+      const rivales = propias
+        .map((serie) => {
+          const otro = jugador(serie.player_a === foco ? serie.player_b : serie.player_a);
+          return `<button type="button" class="${rival === serie.id ? "btn" : "ghost"}" data-rival="${serie.id}">${esc(nombre(otro))}</button>`;
+        })
+        .join("");
+      const serie = propias.find((item) => item.id === rival);
+      const valor = serie?.proposed_start ? toInput(serie.proposed_start) : `${estado!.torneo.starts_on}T18:00`;
+      const form = serie
+        ? `<form class="block" data-pedir="${serie.id}">
+            <label>Día y hora<input type="datetime-local" name="start" value="${esc(valor)}" required></label>
+            <button class="ok" type="submit">${serie.status === "solicitado" ? "Cambiar la hora pedida" : "Pedir esta hora"}</button>
+            ${serie.proposed_start ? `<p class="fine">Pedida para ${esc(cuando(serie.proposed_start))}. Falta que el admin la confirme.</p>` : ""}
+          </form>`
+        : `<p class="meta" style="padding:0 16px">Elige con quién quieres jugar.</p>`;
+      detalle = `<h2>Con quién</h2><div class="block">${rivales}</div>${form}`;
+    }
+  }
+  return chrome(
+    `<section class="hero"><p class="kicker">Una sola mesa</p><p class="quiet">Pide la hora</p><p class="meta">Elige tu nombre. La serie queda firme cuando el admin la aprueba.</p></section><div class="block">${botones}</div>${detalle}`,
+    "pedir",
+  );
+}
+
+function serieVista(id: number): string {
+  const serie = estado!.series.find((item) => item.id === id);
+  if (!serie) return chrome(`<section class="hero"><p class="quiet">Esa serie no está</p></section>`, "pizarra");
+  const racks = estado!.racks.filter((rack) => rack.serie_id === id);
+  const items = racks
+    .map((rack) => `<li><span>Rack ${rack.n}</span><span>${esc(nombre(jugador(rack.winner_id)))}</span></li>`)
+    .join("");
+  const estadoTxt =
+    serie.status === "en_curso"
+      ? "En la mesa"
+      : serie.status === "programado"
+        ? `Programada, ${cuando(serie.scheduled_start)}`
+        : serie.status === "solicitado"
+          ? `Hora pedida, ${cuando(serie.proposed_start)}`
+          : serie.status === "finalizado"
+            ? `Cerrada, ganó ${nombre(jugador(serie.winner_id ?? 0))}`
+            : serie.status === "no_presentado"
+              ? "No se presentó"
+              : "Sin horario";
+  return chrome(
+    `<section class="hero"><p class="kicker">${esc(estadoTxt)}</p><p class="quiet">${esc(nombre(jugador(serie.player_a)))} ${serie.racks_a}</p><p class="quiet">${esc(nombre(jugador(serie.player_b)))} ${serie.racks_b}</p><p class="meta">A ${estado!.torneo.race_to} racks</p></section>${items ? `<h2>Racks</h2><ol class="racklist">${items}</ol>` : ""}<div class="block"><a class="ghost" href="#/">Volver a la pizarra</a></div>`,
+    "pizarra",
+  );
+}
+
+function adminVista(): string {
+  if (!admin) {
+    return chrome(
+      `<section class="hero"><p class="quiet">Admin</p><p class="meta">La pizarra y el ranking están abiertos. Aquí se corrigen los nombres y los resultados.</p></section>
+      <form class="block" id="login"><label>Clave<input name="password" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Entrar</button></form>`,
+      "admin",
+    );
+  }
+  const torneo = estado!.torneo;
+  const live = estado!.series.find((serie) => serie.status === "en_curso");
+  const scorer = live
+    ? `<h2>En la mesa</h2><div class="block">
+        <p>${esc(nombre(jugador(live.player_a)))} ${live.racks_a}</p>
+        <p>${esc(nombre(jugador(live.player_b)))} ${live.racks_b}</p>
+        <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_a}">Rack para ${esc(nombre(jugador(live.player_a)))}</button>
+        <button class="btn" type="button" data-rack="${live.id}" data-winner="${live.player_b}">Rack para ${esc(nombre(jugador(live.player_b)))}</button>
+        <div class="pair">
+          <button class="ghost" type="button" data-deshacer="${live.id}">Deshacer</button>
+          <button class="ghost" type="button" data-cerrar="${live.id}">Cerrar</button>
+        </div>
+      </div>`
+    : "";
+  const pedidos = estado!.series.filter((serie) => serie.status === "solicitado");
+  const pedidosHtml = pedidos.length
+    ? pedidos
+        .map((serie) => `<div class="block">
+          <p>${esc(nombre(jugador(serie.player_a)))} y ${esc(nombre(jugador(serie.player_b)))}</p>
+          <p class="fine">${esc(cuando(serie.proposed_start))}</p>
+          <div class="pair">
+            <button class="ok" type="button" data-aprobar="${serie.id}">Aprobar</button>
+            <button class="ghost" type="button" data-rechazar="${serie.id}">Devolver</button>
+          </div>
+        </div>`)
+        .join("")
+    : `<p class="meta" style="padding:0 16px">Nadie ha pedido hora.</p>`;
+  const programadas = estado!.series.filter((serie) => serie.status === "programado");
+  const progHtml = programadas
+    .map((serie) => `<div class="row"><span class="stack"><p>${esc(nombre(jugador(serie.player_a)))}</p><p class="fine">${esc(nombre(jugador(serie.player_b)))}</p><p class="fine">${esc(cuando(serie.scheduled_start))}</p></span><button class="btn" type="button" data-abrir="${serie.id}">Abrir</button></div>`)
+    .join("");
+  const abrirOpciones = estado!.series
+    .filter((serie) => serie.status === "pendiente" || serie.status === "solicitado" || serie.status === "programado")
+    .map((serie) => `<option value="${serie.id}">${esc(nombre(jugador(serie.player_a)))} – ${esc(nombre(jugador(serie.player_b)))}</option>`)
+    .join("");
+  const resultados = [...estado!.series].sort((a, b) =>
+    nombre(jugador(a.player_a)).localeCompare(nombre(jugador(b.player_a)), "es"),
+  );
+  const primera = resultados[0];
+  const opciones = resultados
+    .map((serie) => {
+      const ganador = serie.winner_id ? ` · ganó ${nombre(jugador(serie.winner_id))}` : "";
+      return `<option value="${serie.id}" data-a="${serie.player_a}" data-b="${serie.player_b}" data-anombre="${esc(nombre(jugador(serie.player_a)))}" data-bnombre="${esc(nombre(jugador(serie.player_b)))}">${esc(nombre(jugador(serie.player_a)))} – ${esc(nombre(jugador(serie.player_b)))}${esc(ganador)}</option>`;
+    })
+    .join("");
+  const resultado = primera
+    ? `<h2>Victoria o derrota</h2><div class="block">
+        <label>Serie<select id="resultado">${opciones}</select></label>
+        <div class="pair">
+          <button class="btn" type="button" id="gana-a" data-resultado="a">Ganó ${esc(nombre(jugador(primera.player_a)))}</button>
+          <button class="btn" type="button" id="gana-b" data-resultado="b">Ganó ${esc(nombre(jugador(primera.player_b)))}</button>
+        </div>
+        <button class="texty" type="button" id="quita-resultado">Quitar el resultado</button>
+      </div>`
+    : "";
+  const jugadores = estado!.jugadores
+    .map((item) => `<form class="block" data-jugador-edit="${item.id}">
+      <label>Nombre<input name="name" value="${esc(item.name)}"></label>
+      <label>Apodo<input name="nickname" value="${esc(item.nickname ?? "")}"></label>
+      <button class="ghost" type="submit">Guardar ${esc(nombre(item))}</button>
+    </form>`)
+    .join("");
+  return chrome(
+    `${scorer}
+    <h2>Horas pedidas</h2>${pedidosHtml}
+    <h2>Programadas</h2>${progHtml || `<p class="meta" style="padding:0 16px">Todavía no hay horario firme.</p>`}
+    <form class="block" id="abrir"><label>Abrir en la mesa<select name="serie">${abrirOpciones}</select></label><button class="btn" type="submit">Abrir</button></form>
+    <h2>Torneo</h2>
+    <form class="block" id="torneo">
+      <label>Nombre<input name="name" value="${esc(torneo.name)}" required></label>
+      <label>Modalidad<input name="modality" list="mods" value="${esc(torneo.modality)}" required></label>
+      <datalist id="mods"><option value="Bola 10"><option value="Bola 8 internacional"><option value="Bola 9"></datalist>
+      <label>Sede<input name="venue" value="${esc(torneo.venue)}" required></label>
+      <div class="pair"><label>Desde<input type="date" name="startsOn" value="${esc(torneo.starts_on)}" required></label><label>Hasta<input type="date" name="endsOn" value="${esc(torneo.ends_on)}" required></label></div>
+      <label>Carrera a<input name="raceTo" inputmode="numeric" value="${torneo.race_to}" required></label>
+      <button class="btn" type="submit">Guardar torneo</button>
+    </form>
+    ${resultado}
+    <h2>Jugadores</h2>
+    <form class="block" id="nuevo">
+      <label>Nombre<input name="name"></label>
+      <label>Apodo<input name="nickname"></label>
+      <button class="ok" type="submit">Agregar jugador</button>
+    </form>
+    ${jugadores}
+    <div class="block"><button class="ghost" type="button" id="rol">Completar el rol</button><button class="texty" type="button" id="salir">Salir</button></div>`,
+    "admin",
+  );
+}
+
+function dibujar() {
+  if (!estado) {
+    app.innerHTML = `<p class="boot">Cargando la pizarra</p>`;
+    return;
+  }
+  const route = vista();
+  document.title = `${estado.torneo.name} · Pizarra`;
+  const privado = route.name === "calendario" || route.name === "pedir";
+  const body = !admin && privado
+    ? adminVista()
+    : route.name === "ranking"
+      ? rankingVista()
+      : route.name === "calendario"
+        ? calendario()
+        : route.name === "pedir"
+          ? pedir()
+          : route.name === "serie"
+            ? serieVista(route.id)
+            : route.name === "admin"
+              ? adminVista()
+              : pizarra();
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
+  app.innerHTML = body;
+  if (focused) document.getElementById(focused)?.focus();
+}
+
+async function cargar(silencio = false) {
+  const response = await fetch("/api/estado");
+  if (!response.ok) throw new Error("No se pudo abrir la pizarra");
+  const data = (await response.json()) as Estado;
+  const next = JSON.stringify(data);
+  const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement;
+  estado = data;
+  if (silencio && (next === snapshot || typing)) {
+    snapshot = next;
+    return;
+  }
+  snapshot = next;
+  if (!silencio) error = "";
+  dibujar();
+}
+
+async function post(url: string, body?: unknown) {
+  error = "";
+  note = "";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = (await response.json().catch(() => ({}))) as { error?: string; created?: number };
+  if (!response.ok) {
+    error = data.error || "No se pudo guardar";
+    dibujar();
+    return null;
+  }
+  return data;
+}
+
+async function sendPatch(url: string, body: unknown) {
+  error = "";
+  note = "";
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) {
+    error = data.error || "No se pudo guardar";
+    dibujar();
+    return;
+  }
+  await cargar();
+}
+
+app.addEventListener("click", (event) => {
+  const jugadorLink = (event.target as HTMLElement).closest("[data-jugador]");
+  if (jugadorLink instanceof HTMLElement && jugadorLink.dataset.jugador) {
+    filtro = Number(jugadorLink.dataset.jugador);
+  }
+  const target = (event.target as HTMLElement).closest("button");
+  if (!target) return;
+  if (target.id === "quita-resultado" || target.dataset.resultado) {
+    const select = document.getElementById("resultado") as HTMLSelectElement | null;
+    const option = select?.selectedOptions[0];
+    if (!select || !option) return;
+    const winnerId = target.id === "quita-resultado"
+      ? 0
+      : Number(target.dataset.resultado === "a" ? option.dataset.a : option.dataset.b);
+    void post(`/api/admin/series/${select.value}/resultado`, { winnerId }).then(async (data) => {
+      if (!data) return;
+      note = winnerId ? "Resultado guardado" : "Resultado quitado";
+      await cargar();
+    });
+    return;
+  }
+  const anotar = target.dataset.anotar;
+  const corregir = target.dataset.corregir;
+  if (anotar || corregir) {
+    const path = anotar ? `/api/series/${anotar}/rack` : `/api/series/${corregir}/deshacer`;
+    const body = anotar ? { winnerId: Number(target.dataset.winner) } : undefined;
+    void post(path, body).then(async (data) => {
+      if (data) await cargar();
+    });
+    return;
+  }
+  const rack = target.dataset.rack;
+  const deshacer = target.dataset.deshacer;
+  const cerrar = target.dataset.cerrar;
+  const aprobar = target.dataset.aprobar;
+  const rechazar = target.dataset.rechazar;
+  const abrir = target.dataset.abrir;
+  if (target.dataset.reset) {
+    foco = 0;
+    rival = 0;
+    dibujar();
+    return;
+  }
+  const focoId = target.dataset.foco;
+  if (focoId) {
+    foco = Number(focoId);
+    rival = 0;
+    dibujar();
+    return;
+  }
+  const rivalId = target.dataset.rival;
+  if (rivalId) {
+    rival = Number(rivalId);
+    dibujar();
+    return;
+  }
+  if (target.id === "rol") {
+    void post("/api/admin/rol").then(async (data) => {
+      if (!data) return;
+      note = data.created ? `Se agregaron ${data.created} series` : "El rol ya estaba completo";
+      await cargar();
+    });
+    return;
+  }
+  if (target.id === "salir") {
+    void post("/api/admin/salir").then(async () => {
+      admin = false;
+      await cargar();
+    });
+    return;
+  }
+  const id = rack || deshacer || cerrar || aprobar || rechazar || abrir;
+  if (!id) return;
+  const path = rack
+    ? `/api/admin/series/${rack}/rack`
+    : deshacer
+      ? `/api/admin/series/${deshacer}/deshacer`
+      : cerrar
+        ? `/api/admin/series/${cerrar}/cerrar`
+        : aprobar
+          ? `/api/admin/series/${aprobar}/programar`
+          : rechazar
+            ? `/api/admin/series/${rechazar}/rechazar`
+            : `/api/admin/series/${abrir}/abrir`;
+  const body = rack ? { winnerId: Number(target.dataset.winner) } : undefined;
+  void post(path, body).then(async (data) => {
+    if (data) await cargar();
+  });
+});
+
+app.addEventListener("change", (event) => {
+  const select = event.target as HTMLSelectElement;
+  if (select.id === "resultado") {
+    const option = select.selectedOptions[0];
+    const ganaA = document.getElementById("gana-a");
+    const ganaB = document.getElementById("gana-b");
+    if (option && ganaA && ganaB) {
+      ganaA.textContent = `Ganó ${option.dataset.anombre ?? ""}`;
+      ganaB.textContent = `Ganó ${option.dataset.bnombre ?? ""}`;
+    }
+    return;
+  }
+  if (select.id !== "filtro") return;
+  filtro = Number(select.value);
+  dibujar();
+});
+
+app.addEventListener("submit", (event) => {
+  const form = event.target as HTMLFormElement;
+  event.preventDefault();
+  const data = new FormData(form);
+  if (form.id === "login") {
+    void post("/api/admin/entrar", { password: String(data.get("password") ?? "") }).then(async (ok) => {
+      if (!ok) return;
+      admin = true;
+      note = "Listo. Anota desde aquí.";
+      await cargar();
+    });
+    return;
+  }
+  if (form.id === "torneo") {
+    void sendPatch("/api/admin/torneo", {
+      name: data.get("name"),
+      modality: data.get("modality"),
+      venue: data.get("venue"),
+      startsOn: data.get("startsOn"),
+      endsOn: data.get("endsOn"),
+      raceTo: Number(data.get("raceTo")),
+    });
+    return;
+  }
+  if (form.id === "nuevo") {
+    void post("/api/admin/jugadores", {
+      name: data.get("name"),
+      nickname: data.get("nickname"),
+    }).then(async (ok) => {
+      if (!ok) return;
+      note = "Jugador agregado. Completa el rol para crear sus series.";
+      await cargar();
+    });
+    return;
+  }
+  if (form.id === "abrir") {
+    void post(`/api/admin/series/${data.get("serie")}/abrir`).then(async (ok) => {
+      if (ok) await cargar();
+    });
+    return;
+  }
+  const pedirId = form.dataset.pedir;
+  if (pedirId) {
+    void post(`/api/series/${pedirId}/pedir`, {
+      playerId: foco,
+      start: fromInput(String(data.get("start") ?? "")),
+    }).then(async (ok) => {
+      if (!ok) return;
+      note = "Hora pedida. El admin la confirma si la mesa está libre.";
+      await cargar();
+    });
+    return;
+  }
+  const editId = form.dataset.jugadorEdit;
+  if (editId) {
+    void sendPatch(`/api/admin/jugadores/${editId}`, {
+      name: data.get("name"),
+      nickname: data.get("nickname"),
+    });
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  error = "";
+  note = "";
+  dibujar();
+});
+
+void fetch("/api/admin/yo")
+  .then((response) => {
+    admin = response.ok;
+  })
+  .finally(() => {
+    void cargar().catch(() => {
+      app.innerHTML = `<p class="boot">No se pudo abrir la pizarra. Revisa que el servidor esté corriendo.</p>`;
+    });
+  });
+
+setInterval(() => {
+  if (document.visibilityState !== "visible" || !estado) return;
+  void cargar(true).catch(() => undefined);
+}, 3000);
