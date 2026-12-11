@@ -27,7 +27,16 @@ type Vista = "pizarra" | "ranking" | "calendario" | "pedir" | "serie" | "admin";
 
 const app = document.querySelector("#app") as HTMLElement;
 let estado: Estado | null = null;
-let admin = false;
+let rol: "" | "admin" | "operador" = "";
+let pedirOperador = false;
+
+function esAdmin(): boolean {
+  return rol === "admin";
+}
+
+function enMesa(): boolean {
+  return rol === "admin" || rol === "operador";
+}
 let error = "";
 let note = "";
 let foco = 0;
@@ -119,7 +128,7 @@ const icons = {
 function nav(actual: Vista): string {
   const item = (id: Vista, label: string) =>
     `<a href="#/${id === "pizarra" ? "" : id}" ${actual === id ? 'aria-current="page"' : ""}>${icons[id]}<span>${label}</span></a>`;
-  const extra = admin ? `${item("calendario", "Calendario")}${item("pedir", "Pedir")}` : "";
+  const extra = esAdmin() ? `${item("calendario", "Calendario")}${item("pedir", "Pedir")}` : "";
   return `<nav class="nav">${item("pizarra", "Pizarra")}${item("ranking", "Ranking")}${extra}</nav>`;
 }
 
@@ -128,7 +137,10 @@ function chrome(body: string, actual: Vista): string {
   return `
     <header class="top">
       <a href="#/" aria-label="M24 Billar"><img src="/simbolo.svg" alt="" width="44" height="44"></a>
-      <a class="adminlink" href="#/admin">Admin</a>
+      <div class="entradas">
+        <a class="oplink" id="ir-operador" href="#/admin">Operador</a>
+        <a class="adminlink" href="#/admin">Admin</a>
+      </div>
       <div class="banner">
         <p class="title">${esc(torneo.name)}</p>
         <p class="sub">Modalidad ${esc(torneo.modality)}</p>
@@ -206,7 +218,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const b = jugador(serie.player_b);
   const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
     const cuerpo = `<span class="nombre">${esc(nombre(persona))}${apodo(persona) ? ` (${esc(apodo(persona))})` : ""}</span><span class="puntos">${racks}</span>`;
-    const tacto = viva && admin
+    const tacto = viva && enMesa()
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
     return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}</div>`;
@@ -220,7 +232,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
       return `<li class="${deA ? "azul" : "verde"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
     })
     .join("");
-  const deshacer = admin && jugados.length > 0
+  const deshacer = enMesa() && jugados.length > 0
     ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
     : "";
   const corona = !viva && serie.winner_id
@@ -229,7 +241,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const franja = casillas || corona
     ? `<div class="franja">${corona}<ol class="casillas" aria-label="Racks jugados, en orden">${casillas}</ol>${deshacer}</div>`
     : "";
-  const sacar = viva && admin && jugados.length === 0
+  const sacar = viva && enMesa() && jugados.length === 0
     ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
     : "";
   return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
@@ -383,10 +395,19 @@ function serieVista(id: number): string {
 }
 
 function adminVista(): string {
-  if (!admin) {
+  if (!enMesa()) {
     return chrome(
-      `<section class="hero"><p class="quiet">Admin</p><p class="meta">La pizarra y el ranking están abiertos. Aquí se corrigen los nombres y los resultados.</p></section>
-      <form class="block" id="login"><label>Clave<input name="password" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Entrar</button></form>`,
+      `<section class="hero"><p class="quiet">Entrar</p><p class="meta">El administrador arma el horario, los jugadores y el torneo. El operador abre la serie y anota los racks.</p></section>
+      <form class="block" id="login">
+        <p class="kicker">Administrador</p>
+        <label>Clave<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit">Entrar</button>
+      </form>
+      <form class="block" id="login-operador">
+        <p class="kicker">Operador</p>
+        <label>Clave<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit">Activar operador</button>
+      </form>`,
       "admin",
     );
   }
@@ -476,11 +497,19 @@ function adminVista(): string {
       return `<option value="${serie.id}" data-hora="${hora ? esc(toInput(hora)) : ""}" ${serie.id === gestionarInicial?.id ? "selected" : ""}>${esc(etiqueta(serie))}</option>`;
     })
     .join("");
+  const mesa = `<p class="rol">${esAdmin() ? "Administrador" : "Operador"}</p>
+    ${scorer}
+    <h2>Series programadas</h2>${progHtml || `<p class="meta" style="padding:0 16px">Todavía no hay horario firme.</p>`}
+    <form class="block" id="abrir"><label>Abrir en la mesa<select name="serie">${abrirOpciones}</select></label><button class="btn" type="submit">Abrir</button></form>`;
+  if (!esAdmin()) {
+    return chrome(
+      `${mesa}<div class="block"><button class="texty" type="button" id="salir">Salir</button></div>`,
+      "admin",
+    );
+  }
   return chrome(
-    `${scorer}
+    `${mesa}
     <h2>Horas pedidas</h2>${pedidosHtml}
-    <h2>Programadas</h2>${progHtml || `<p class="meta" style="padding:0 16px">Todavía no hay horario firme.</p>`}
-    <form class="block" id="abrir"><label>Abrir en la mesa<select name="serie">${abrirOpciones}</select></label><button class="btn" type="submit">Abrir</button></form>
     <h2>Programar, mover o cancelar</h2>
     <form class="block" id="gestionar">
       <label>Serie<select name="serie" id="gestionar-serie">${gestionarOpciones}</select></label>
@@ -532,7 +561,7 @@ function dibujar() {
   const route = vista();
   document.title = `${estado.torneo.name} · Pizarra`;
   const privado = route.name === "calendario" || route.name === "pedir";
-  const body = !admin && privado
+  const body = privado && !esAdmin()
     ? adminVista()
     : route.name === "ranking"
       ? rankingVista()
@@ -548,7 +577,12 @@ function dibujar() {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   app.innerHTML = body;
   app.classList.toggle("en-juego", route.name === "pizarra" && body.includes('class="split'));
-  if (focused) document.getElementById(focused)?.focus();
+  if (pedirOperador) {
+    pedirOperador = false;
+    document.querySelector<HTMLInputElement>("#login-operador input")?.focus();
+  } else if (focused) {
+    document.getElementById(focused)?.focus();
+  }
 }
 
 async function cargar(silencio = false) {
@@ -602,6 +636,15 @@ async function sendPatch(url: string, body: unknown) {
 }
 
 app.addEventListener("click", (event) => {
+  const irOperador = (event.target as HTMLElement).closest("#ir-operador");
+  if (irOperador) {
+    pedirOperador = true;
+    if (vista().name === "admin") {
+      event.preventDefault();
+      dibujar();
+    }
+    return;
+  }
   const jugadorLink = (event.target as HTMLElement).closest("[data-jugador]");
   if (jugadorLink instanceof HTMLElement && jugadorLink.dataset.jugador) {
     filtro = Number(jugadorLink.dataset.jugador);
@@ -671,7 +714,7 @@ app.addEventListener("click", (event) => {
   }
   if (target.id === "salir") {
     void post("/api/admin/salir").then(async () => {
-      admin = false;
+      rol = "";
       await cargar();
     });
     return;
@@ -736,11 +779,12 @@ app.addEventListener("submit", (event) => {
   const form = event.target as HTMLFormElement;
   event.preventDefault();
   const data = new FormData(form);
-  if (form.id === "login") {
-    void post("/api/admin/entrar", { password: String(data.get("password") ?? "") }).then(async (ok) => {
+  if (form.id === "login" || form.id === "login-operador") {
+    const pedido = form.id === "login-operador" ? "operador" : "admin";
+    void post("/api/admin/entrar", { password: String(data.get("password") ?? ""), rol: pedido }).then(async (ok) => {
       if (!ok) return;
-      admin = true;
-      note = "Listo. Anota desde aquí.";
+      rol = pedido;
+      note = pedido === "operador" ? "Operador activo. Abre la serie y anota los racks." : "Administrador activo.";
       await cargar();
     });
     return;
@@ -811,8 +855,10 @@ window.addEventListener("hashchange", () => {
 });
 
 void fetch("/api/admin/yo")
-  .then((response) => {
-    admin = response.ok;
+  .then(async (response) => {
+    if (!response.ok) return;
+    const data = (await response.json()) as { rol?: string };
+    rol = data.rol === "operador" ? "operador" : "admin";
   })
   .finally(() => {
     void cargar().catch(() => {

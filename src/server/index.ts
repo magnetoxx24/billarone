@@ -51,6 +51,16 @@ function checkPassword(password: string, stored: string): boolean {
   return timingSafeEqual(next, prev);
 }
 
+function seedClave(rol: string, envName: string) {
+  const password = process.env[envName] || "";
+  if (!password) return;
+  if (!get("SELECT rol FROM clave WHERE rol = ?", rol)) {
+    run("INSERT INTO clave (rol, password_hash) VALUES (?, ?)", rol, hashPassword(password));
+  } else {
+    run("UPDATE clave SET password_hash = ? WHERE rol = ?", hashPassword(password), rol);
+  }
+}
+
 function seed() {
   const password = process.env.ADMIN_PASSWORD || "";
   if (!get("SELECT id FROM admin WHERE id = 1")) {
@@ -58,6 +68,7 @@ function seed() {
   } else if (password) {
     run("UPDATE admin SET password_hash = ? WHERE id = 1", hashPassword(password));
   }
+  seedClave("operador", "OPERATOR_PASSWORD");
   if (get("SELECT id FROM torneo WHERE id = 1")) return;
   tx(() => {
     run(
@@ -136,24 +147,48 @@ function liveId(): number | undefined {
   return get<{ id: number }>("SELECT id FROM serie WHERE status = 'en_curso'")?.id;
 }
 
-function adminSession(req: FastifyRequest): boolean {
+type Rol = "admin" | "operador";
+
+function sessionRol(req: FastifyRequest): Rol | null {
   const token = req.cookies.pizarra;
-  if (!token) return false;
-  const row = get<{ id: string }>(
-    "SELECT id FROM sesion WHERE id = ? AND expires_at > ?",
+  if (!token) return null;
+  const row = get<{ role: string | null }>(
+    "SELECT role FROM sesion WHERE id = ? AND expires_at > ?",
     token,
     new Date().toISOString(),
   );
-  return Boolean(row);
+  if (!row) return null;
+  return row.role === "operador" ? "operador" : "admin";
 }
 
-function requireAdmin(req: FastifyRequest, reply: FastifyReply): boolean {
-  const token = req.cookies.pizarra;
-  if (!adminSession(req)) {
-    reply.code(401).send({ error: token ? "La sesión venció. Entra de nuevo" : "Entra como administrador" });
+function requireRol(req: FastifyRequest, reply: FastifyReply, permitido: Rol): boolean {
+  const rol = sessionRol(req);
+  if (rol !== permitido && !(permitido === "operador" && rol === "admin")) {
+    const token = req.cookies.pizarra;
+    reply.code(401).send({
+      error: token ? "La sesión venció. Entra de nuevo" : "Entra para usar la mesa",
+    });
     return false;
   }
   return true;
+}
+
+function requireAdmin(req: FastifyRequest, reply: FastifyReply): boolean {
+  const rol = sessionRol(req);
+  if (rol === "admin") return true;
+  const token = req.cookies.pizarra;
+  reply.code(401).send({
+    error: rol === "operador"
+      ? "Eso lo hace el administrador"
+      : token
+        ? "La sesión venció. Entra de nuevo"
+        : "Entra como administrador",
+  });
+  return false;
+}
+
+function requireMesa(req: FastifyRequest, reply: FastifyReply): boolean {
+  return requireRol(req, reply, "operador");
 }
 
 function serieOr404(id: number, reply: FastifyReply): Serie | undefined {
@@ -261,7 +296,7 @@ app.get("/api/salud", async () => ({ ok: true }));
 
 app.get("/api/estado", async (req) => {
   const data = estado();
-  if (adminSession(req)) return data;
+  if (sessionRol(req)) return data;
   const series = data.series.filter(
     (serie) => serie.status === "en_curso" || serie.status === "programado" || serie.status === "finalizado",
   );
@@ -274,14 +309,18 @@ app.get("/api/estado", async (req) => {
 });
 
 app.post("/api/admin/entrar", async (req, reply) => {
-  const password = text(bodyOf(req).password, 200);
-  const admin = get<{ password_hash: string }>("SELECT password_hash FROM admin WHERE id = 1");
-  if (!admin || !checkPassword(password, admin.password_hash)) {
+  const body = bodyOf(req);
+  const password = text(body.password, 200);
+  const rol: Rol = text(body.rol, 20) === "operador" ? "operador" : "admin";
+  const stored = rol === "operador"
+    ? get<{ password_hash: string }>("SELECT password_hash FROM clave WHERE rol = 'operador'")
+    : get<{ password_hash: string }>("SELECT password_hash FROM admin WHERE id = 1");
+  if (!stored || !checkPassword(password, stored.password_hash)) {
     return reply.code(401).send({ error: "Clave incorrecta" });
   }
   const id = randomBytes(24).toString("hex");
   const expires = new Date(Date.now() + SESSION_MS).toISOString();
-  run("INSERT INTO sesion (id, expires_at) VALUES (?, ?)", id, expires);
+  run("INSERT INTO sesion (id, expires_at, role) VALUES (?, ?, ?)", id, expires, rol);
   reply.setCookie("pizarra", id, {
     httpOnly: true,
     sameSite: "lax",
@@ -289,7 +328,7 @@ app.post("/api/admin/entrar", async (req, reply) => {
     path: "/",
     maxAge: SESSION_MS / 1000,
   });
-  return { ok: true };
+  return { ok: true, rol };
 });
 
 app.post("/api/admin/salir", async (req, reply) => {
@@ -300,8 +339,12 @@ app.post("/api/admin/salir", async (req, reply) => {
 });
 
 app.get("/api/admin/yo", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
-  return { ok: true };
+  const rol = sessionRol(req);
+  if (!rol) {
+    reply.code(401).send({ error: "Entra de nuevo" });
+    return;
+  }
+  return { ok: true, rol };
 });
 
 app.patch("/api/admin/torneo", async (req, reply) => {
@@ -431,7 +474,7 @@ app.post("/api/series/:id/pedir", async (req, reply) => {
 });
 
 app.post("/api/series/:id/rack", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   if (limitedRack(req.ip)) return reply.code(429).send({ error: "Espera un momento para anotar otro rack" });
   const id = Number((req.params as { id: string }).id);
   if (!anotarRack(id, Number(bodyOf(req).winnerId), reply)) return;
@@ -439,7 +482,7 @@ app.post("/api/series/:id/rack", async (req, reply) => {
 });
 
 app.post("/api/series/:id/deshacer", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   if (limitedRack(req.ip)) return reply.code(429).send({ error: "Espera un momento para corregir el marcador" });
   const id = Number((req.params as { id: string }).id);
   if (!deshacerRack(id, reply)) return;
@@ -497,7 +540,7 @@ app.post("/api/admin/series/:id/cancelar", async (req, reply) => {
 });
 
 app.post("/api/admin/series/:id/sacar", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   const serie = serieOr404(id, reply);
   if (!serie) return;
@@ -543,7 +586,7 @@ app.post("/api/admin/series/:id/rechazar", async (req, reply) => {
 });
 
 app.post("/api/admin/series/:id/abrir", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   const serie = serieOr404(id, reply);
   if (!serie) return;
@@ -559,14 +602,14 @@ app.post("/api/admin/series/:id/abrir", async (req, reply) => {
 });
 
 app.post("/api/admin/series/:id/rack", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   if (!anotarRack(id, Number(bodyOf(req).winnerId), reply)) return;
   return estado();
 });
 
 app.post("/api/admin/series/:id/deshacer", async (req, reply) => {
-  if (!requireAdmin(req, reply)) return;
+  if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   if (!deshacerRack(id, reply)) return;
   return estado();

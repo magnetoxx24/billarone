@@ -79,5 +79,13 @@ export function migrate() {
       n INTEGER NOT NULL,
       winner_id INTEGER NOT NULL REFERENCES jugador(id)
     );
+    CREATE TABLE IF NOT EXISTS clave (
+      rol TEXT PRIMARY KEY,
+      password_hash TEXT NOT NULL
+    );
   `);
+  const cols = db.prepare("PRAGMA table_info(sesion)").all() as Array<{ name: string }>;
+  if (!cols.some((col) => col.name === "role")) {
+    db.exec("ALTER TABLE sesion ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
+  }
 }

@@ -77,17 +77,41 @@ button, a { touch-action: manipulation; }
 .sub { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
 .sub + .sub { margin-top: 2px; }
 
-.adminlink {
+.entradas {
   grid-column: 3;
   justify-self: end;
-  color: #06210f;
-  background: var(--green);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.adminlink, .oplink {
   text-decoration: none;
   min-height: 40px;
   display: grid;
   place-items: center;
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.adminlink {
+  color: #06210f;
+  background: var(--green);
+}
+
+.oplink {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--gold);
+}
+
+.rol {
+  margin: 12px 16px 0;
+  color: var(--gold);
+  font-size: 14px;
   font-weight: 700;
 }
 
