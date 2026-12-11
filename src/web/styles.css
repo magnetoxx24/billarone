@@ -640,14 +640,25 @@ input, select {
 .cinta {
   margin: 0;
   min-height: 34px;
-  display: grid;
-  place-items: center;
-  padding: 6px 16px;
+  overflow: hidden;
+  white-space: nowrap;
   background: #fff;
   color: #111;
   font-size: 15px;
   font-weight: 700;
-  text-align: center;
+}
+
+.cinta-pista {
+  display: inline-block;
+  padding: 6px 0;
+  padding-left: 100%;
+  white-space: nowrap;
+  animation: cinta-corre 16s linear infinite;
+}
+
+@keyframes cinta-corre {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 }
 
 .bajo-split { margin: 10px 16px 0; text-align: center; }

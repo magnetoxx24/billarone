@@ -86,23 +86,36 @@ function cartel(p: Jugador): string {
   return nombre(p).split(/\s+/)[0] || nombre(p);
 }
 
-function horaCorta(iso: string | null): string {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat("es-DO", {
+function nombreCinta(p: Jugador): string {
+  return apodo(p) || nombre(p);
+}
+
+function horaCinta(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
     hour: "numeric",
     minute: "2-digit",
+    hour12: true,
     timeZone: TZ,
-  }).format(new Date(iso));
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("hour")}:${pick("minute")}${pick("dayPeriod").toLowerCase().replace(/\./g, "")}`;
 }
 
 function frasesCinta(actual: Serie): string[] {
-  const next = estado!.series
+  const proximas = estado!.series
     .filter((serie) => serie.status === "programado" && serie.scheduled_start && serie.id !== actual.id)
-    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""))[0];
-  const frases = next
-    ? [`Siguiente · ${cartel(jugador(next.player_a))} y ${cartel(jugador(next.player_b))} · ${horaCorta(next.scheduled_start)}`]
-    : [];
-  return [...frases, ...PATROCINIOS];
+    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
+  const lista = proximas
+    .map((serie) => `${nombreCinta(jugador(serie.player_a))} Vs. ${nombreCinta(jugador(serie.player_b))} ${horaCinta(serie.scheduled_start ?? "")}`)
+    .join(", ");
+  return [
+    lista ? `Próximas Series: ${lista}` : "Próximas Series: al terminar esta",
+    `Nuestros Patrocinadores: ${PATROCINIOS.join(", ")}`,
+  ];
+}
+
+function ritmoCinta(nodo: HTMLElement, texto: string) {
+  nodo.style.animationDuration = `${Math.max(16, Math.round(texto.length / 3))}s`;
 }
 
 function cuando(iso: string | null): string {
@@ -278,7 +291,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     : "";
   const frases = corto ? [] : frasesCinta(serie);
   const cinta = frases.length
-    ? `<p class="cinta"><span id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></p>`
+    ? `<p class="cinta"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></p>`
     : "";
   return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
 }
@@ -612,6 +625,8 @@ function dibujar() {
               : pizarra();
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   app.innerHTML = body;
+  const pista = document.getElementById("cinta-texto");
+  if (pista) ritmoCinta(pista, pista.textContent ?? "");
   const enJuego = route.name === "pizarra" && body.includes('class="split');
   app.classList.toggle("en-juego", enJuego);
   void mantenerPantalla(enJuego);
@@ -937,15 +952,17 @@ setInterval(() => {
   void cargar(true).catch(() => undefined);
 }, 3000);
 
-setInterval(() => {
-  const nodo = document.getElementById("cinta-texto");
+app.addEventListener("animationiteration", (event) => {
+  const nodo = event.target;
+  if (!(nodo instanceof HTMLElement) || nodo.id !== "cinta-texto") return;
   const puesta = estado ? serieEnTablero() : null;
-  if (!nodo || !puesta) return;
+  if (!puesta) return;
   const frases = frasesCinta(puesta.serie);
-  if (!frases.length) return;
   cintaPaso = (cintaPaso + 1) % frases.length;
-  nodo.textContent = frases[cintaPaso] ?? "";
-}, 4000);
+  const texto = frases[cintaPaso] ?? "";
+  nodo.textContent = texto;
+  ritmoCinta(nodo, texto);
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && app.classList.contains("en-juego")) {
