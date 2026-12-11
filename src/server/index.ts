@@ -444,7 +444,7 @@ app.post("/api/admin/rol", async (req, reply) => {
 
 app.post("/api/series/:id/pedir", async (req, reply) => {
   if (!requireAdmin(req, reply)) return;
-  if (limited(req.ip)) return reply.code(429).send({ error: "Espera un momento y vuelve a pedir la hora" });
+  if (limited(req.ip)) return reply.code(429).send({ error: "Espera un momento y vuelve a agendar la hora" });
   const id = Number((req.params as { id: string }).id);
   const serie = serieOr404(id, reply);
   if (!serie) return;

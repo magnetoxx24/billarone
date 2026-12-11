@@ -54,7 +54,8 @@ function esc(value: string): string {
 function vista(): { name: Vista; id: number } {
   const hash = location.hash.replace(/^#\/?/, "");
   if (hash.startsWith("serie/")) return { name: "serie", id: Number(hash.split("/")[1]) };
-  if (hash === "ranking" || hash === "calendario" || hash === "pedir" || hash === "admin") {
+  if (hash === "agendar" || hash === "pedir") return { name: "pedir", id: 0 };
+  if (hash === "ranking" || hash === "calendario" || hash === "admin") {
     return { name: hash, id: 0 };
   }
   return { name: "pizarra", id: 0 };
@@ -126,9 +127,11 @@ const icons = {
 };
 
 function nav(actual: Vista): string {
-  const item = (id: Vista, label: string) =>
-    `<a href="#/${id === "pizarra" ? "" : id}" ${actual === id ? 'aria-current="page"' : ""}>${icons[id]}<span>${label}</span></a>`;
-  const extra = esAdmin() ? `${item("calendario", "Calendario")}${item("pedir", "Pedir")}` : "";
+  const item = (id: Vista, label: string) => {
+    const href = id === "pizarra" ? "#/" : id === "pedir" ? "#/agendar" : `#/${id}`;
+    return `<a href="${href}" ${actual === id ? 'aria-current="page"' : ""}>${icons[id]}<span>${label}</span></a>`;
+  };
+  const extra = esAdmin() ? `${item("calendario", "Calendario")}${item("pedir", "Agendar")}` : "";
   return `<nav class="nav">${item("pizarra", "Pizarra")}${item("ranking", "Ranking")}${extra}</nav>`;
 }
 
@@ -322,7 +325,7 @@ function calendario(): string {
   const cerradas = list.filter((serie) => serie.status === "finalizado" && !serie.scheduled_start);
   if (cerradas.length) body += `<h2>Resultados</h2>${cerradas.map(filaSerie).join("")}`;
   if (!filtro && sin.length) {
-    body += `<p class="meta" style="padding:12px 16px">${sin.length} series sin horario. Elige un jugador para ver las suyas, o pídelas en Pedir.</p>`;
+    body += `<p class="meta" style="padding:12px 16px">${sin.length} series sin horario. Elige un jugador para ver las suyas, o agéndalas en Agendar.</p>`;
   }
   if (!body) body = `<section class="hero"><p class="quiet">Nada en este filtro</p></section>`;
   return chrome(`<div class="block"><label>Ver las series de<select id="filtro">${options}</select></label></div>${body}`, "calendario");
@@ -343,7 +346,7 @@ function pedir(): string {
         (serie.status === "pendiente" || serie.status === "solicitado"),
     );
     if (!propias.length) {
-      detalle = `<p class="meta" style="padding:0 16px">No te quedan series por pedir.</p>`;
+      detalle = `<p class="meta" style="padding:0 16px">No te quedan series por agendar.</p>`;
     } else {
       const rivales = propias
         .map((serie) => {
@@ -356,7 +359,7 @@ function pedir(): string {
       const form = serie
         ? `<form class="block" data-pedir="${serie.id}">
             <label>Día y hora<input type="datetime-local" name="start" value="${esc(valor)}" required></label>
-            <button class="ok" type="submit">${serie.status === "solicitado" ? "Cambiar la hora pedida" : "Pedir esta hora"}</button>
+            <button class="ok" type="submit">${serie.status === "solicitado" ? "Cambiar la hora" : "Agendar esta hora"}</button>
             ${serie.proposed_start ? `<p class="fine">Pedida para ${esc(cuando(serie.proposed_start))}. Falta que el admin la confirme.</p>` : ""}
           </form>`
         : `<p class="meta" style="padding:0 16px">Elige con quién quieres jugar.</p>`;
@@ -364,7 +367,7 @@ function pedir(): string {
     }
   }
   return chrome(
-    `<section class="hero"><p class="kicker">Una sola mesa</p><p class="quiet">Pide la hora</p><p class="meta">Elige tu nombre. La serie queda firme cuando el admin la aprueba.</p></section><div class="block">${botones}</div>${detalle}`,
+    `<section class="hero"><p class="kicker">Una sola mesa</p><p class="quiet">Agenda la hora</p><p class="meta">Elige tu nombre. La serie queda firme cuando el admin la aprueba.</p></section><div class="block">${botones}</div>${detalle}`,
     "pedir",
   );
 }
@@ -834,7 +837,7 @@ app.addEventListener("submit", (event) => {
       start: fromInput(String(data.get("start") ?? "")),
     }).then(async (ok) => {
       if (!ok) return;
-      note = "Hora pedida. El admin la confirma si la mesa está libre.";
+      note = "Hora agendada. El admin la confirma si la mesa está libre.";
       await cargar();
     });
     return;
