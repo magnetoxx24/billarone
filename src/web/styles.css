@@ -640,12 +640,32 @@ input, select {
 .cinta {
   margin: 0;
   min-height: 34px;
+  display: flex;
+  align-items: stretch;
   overflow: hidden;
-  white-space: nowrap;
   background: #fff;
   color: #111;
   font-size: 15px;
   font-weight: 700;
+}
+
+.cinta-marca {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  border-right: 1px solid #d7dbe3;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.cinta-marca .bola { display: block; }
+
+.cinta-ventana {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .cinta-pista {

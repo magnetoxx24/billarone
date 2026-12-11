@@ -101,12 +101,23 @@ function horaCinta(iso: string): string {
   return `${pick("hour")}:${pick("minute")}${pick("dayPeriod").toLowerCase().replace(/\./g, "")}`;
 }
 
+function fechaCinta(iso: string): string {
+  const parts = new Intl.DateTimeFormat("es-DO", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: TZ,
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => (parts.find((part) => part.type === type)?.value ?? "").replace(/\./g, "").toLowerCase();
+  return `${pick("weekday")} ${pick("day")} ${pick("month")}, ${horaCinta(iso)}`;
+}
+
 function frasesCinta(actual: Serie): string[] {
   const proximas = estado!.series
     .filter((serie) => serie.status === "programado" && serie.scheduled_start && serie.id !== actual.id)
     .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""));
   const lista = proximas
-    .map((serie) => `${nombreCinta(jugador(serie.player_a))} Vs. ${nombreCinta(jugador(serie.player_b))} ${horaCinta(serie.scheduled_start ?? "")}`)
+    .map((serie) => `${nombreCinta(jugador(serie.player_a))} Vs. ${nombreCinta(jugador(serie.player_b))} ${fechaCinta(serie.scheduled_start ?? "")}`)
     .join(", ");
   return [
     lista ? `Próximas Series: ${lista}` : "Próximas Series: al terminar esta",
@@ -161,11 +172,13 @@ function icon(path: string): string {
   return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${path}</svg>`;
 }
 
+const bolaOcho = `<svg class="bola" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#111"/><circle cx="12" cy="12" r="4.3" fill="#fff"/><text x="12" y="13.7" text-anchor="middle" font-size="6.4" font-family="Arial Black, Arial" fill="#111">8</text></svg>`;
+
 const icons = {
-  pizarra: icon('<rect x="4" y="5" width="16" height="14"/><path d="M8 12h8M8 16h5"/>'),
-  ranking: icon('<path d="M5 7h14M5 12h10M5 17h6"/>'),
-  calendario: icon('<rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M8 3v4M16 3v4"/>'),
-  pedir: icon('<circle cx="12" cy="12" r="7"/><path d="M12 9v4l2 2"/>'),
+  pizarra: icon('<circle cx="8" cy="15" r="3.4"/><path d="M10.4 12.6 20 4"/><path d="M16.5 4H20v3.5"/>'),
+  ranking: icon('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5.5A2.5 2.5 0 0 0 8 9M16 6h2.5A2.5 2.5 0 0 1 16 9"/><path d="M12 13v2M9 20h6M10 15h4v5"/>'),
+  calendario: icon('<rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor" stroke="none"/>'),
+  pedir: icon('<circle cx="12" cy="13" r="6"/><path d="M12 10v3l2 1.5"/><circle cx="18.5" cy="6.5" r="2.2" fill="currentColor" stroke="none"/>'),
 };
 
 function nav(actual: Vista): string {
@@ -291,7 +304,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     : "";
   const frases = corto ? [] : frasesCinta(serie);
   const cinta = frases.length
-    ? `<p class="cinta"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></p>`
+    ? `<p class="cinta"><span class="cinta-marca">${bolaOcho}<span>Billar</span></span><span class="cinta-ventana"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></span></p>`
     : "";
   return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
 }
