@@ -229,16 +229,18 @@ function chrome(body: string, actual: Vista): string {
 
 function filaSerie(serie: Serie): string {
   const hora = serie.scheduled_start || serie.proposed_start;
-  const marca =
-    serie.status === "finalizado" && serie.winner_id && serie.racks_a + serie.racks_b === 0
-      ? `<span class="fine">Ganó ${esc(nombre(jugador(serie.winner_id)))}</span>`
-      : serie.racks_a + serie.racks_b > 0 || serie.status === "finalizado"
-        ? `<span class="scorepair">${serie.racks_a}–${serie.racks_b}</span>`
-        : "";
+  const huboRacks = serie.racks_a + serie.racks_b > 0;
+  const cerrada = serie.status === "finalizado" && Boolean(serie.winner_id);
+  const jugadorFila = (id: number, racks: number) => {
+    const gano = cerrada && serie.winner_id === id;
+    const clase = gano ? "vence" : cerrada && huboRacks ? "cede" : "";
+    const puntos = huboRacks ? `<b>${racks}</b>` : "";
+    const sello = gano ? "<em>Ganó</em>" : "";
+    return `<p class="${clase}"><span>${linea(jugador(id))}</span>${puntos}${sello}</p>`;
+  };
   return `<a class="row hora" href="#/serie/${serie.id}">
     <span class="pos">${hora ? esc(new Intl.DateTimeFormat("es-DO", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(hora))) : ""}</span>
-    <span class="stack"><p>${linea(jugador(serie.player_a))}</p><p>${linea(jugador(serie.player_b))}</p></span>
-    ${marca}
+    <span class="stack">${jugadorFila(serie.player_a, serie.racks_a)}${jugadorFila(serie.player_b, serie.racks_b)}</span>
   </a>`;
 }
 
@@ -314,7 +316,7 @@ function prepararFiesta() {
     marcarGanadorVisto(id);
     fiestaId = 0;
     dibujar();
-  }, 2400);
+  }, 7000);
 }
 
 function fuegos(): string {
