@@ -539,15 +539,16 @@ input, select {
 
 .corona {
   margin: 0;
-  max-width: min(280px, 78vw);
+  max-width: 92vw;
   padding: 12px 18px;
   border-radius: 999px;
   background: #fff;
   color: #102014;
-  font-size: 20px;
+  font-size: clamp(16px, 4.6vw, 22px);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
   text-align: center;
+  white-space: nowrap;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
