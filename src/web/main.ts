@@ -155,7 +155,7 @@ function filaSerie(serie: Serie): string {
         : "";
   return `<a class="row hora" href="#/serie/${serie.id}">
     <span class="pos">${hora ? esc(new Intl.DateTimeFormat("es-DO", { hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(hora))) : ""}</span>
-    <span class="stack"><p>${linea(jugador(serie.player_a))}</p><p class="fine">${linea(jugador(serie.player_b))}</p></span>
+    <span class="stack"><p>${linea(jugador(serie.player_a))}</p><p>${linea(jugador(serie.player_b))}</p></span>
     ${marca}
   </a>`;
 }
