@@ -47,7 +47,7 @@ let anotando = false;
 let cintaPaso = 0;
 let marco: { id: number; a: number; b: number } | null = null;
 
-const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 200 90"><g fill="currentColor"><rect x="8" y="62" width="184" height="6" rx="1"/><rect x="24" y="68" width="6" height="16"/><rect x="164" y="68" width="6" height="16"/><circle class="tiro-bola" cx="156" cy="54" r="8"/><rect class="tiro-taco" x="46" y="51" width="96" height="4" rx="2"/><circle cx="48" cy="24" r="11"/><path d="M38 38 92 52 86 62 34 50z"/><path d="M40 48 28 72 40 74 54 52z"/><path d="M70 50 96 78 106 74 78 46z"/></g></svg></span>`;
+const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 220 100"><g fill="currentColor"><rect x="12" y="70" width="196" height="7" rx="2"/><rect x="30" y="77" width="7" height="16" rx="1"/><rect x="176" y="77" width="7" height="16" rx="1"/><circle class="tiro-bola" cx="168" cy="60" r="9"/><rect class="tiro-taco" x="62" y="56" width="92" height="5" rx="2.5"/><circle cx="58" cy="30" r="13"/><rect x="50" y="42" width="58" height="15" rx="7" transform="rotate(16 50 42)"/><rect x="62" y="54" width="12" height="30" rx="6" transform="rotate(22 68 54)"/><rect x="84" y="56" width="12" height="28" rx="6" transform="rotate(-6 90 56)"/></g></svg></span>`;
 let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
 
 const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
