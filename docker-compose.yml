@@ -1,0 +1,23 @@
+# Pizarra en la VM 102 de OVH, red edge del túnel de Cloudflare.
+# El ingress de billarone.app apunta a http://billarone:8787.
+name: billarone
+
+services:
+  billarone:
+    build: .
+    container_name: billarone
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8787"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - edge
+    mem_limit: 384m
+
+networks:
+  edge:
+    external: true
+    name: nd-conectand-prod_edge
