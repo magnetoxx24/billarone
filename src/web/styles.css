@@ -359,6 +359,41 @@ h2 {
   font-size: 14px;
 }
 
+@media (max-width: 699px) {
+  .tabla thead { display: none; }
+
+  .tabla,
+  .tabla tbody,
+  .tabla tr,
+  .tabla td { display: block; }
+
+  .tabla tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 6px;
+    align-items: center;
+    padding: 10px 12px 10px 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .tabla tbody tr:first-child { border-top: 0; }
+
+  .tabla td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla td:first-child { grid-column: 1; grid-row: 1; padding-left: 0; }
+  .tabla td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .tabla td:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-right: 0;
+  }
+}
+
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 
 input, select {
