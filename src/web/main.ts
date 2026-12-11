@@ -741,6 +741,7 @@ app.addEventListener("submit", (event) => {
     });
     return;
   }
+  if (form.id === "abrir") {
     void post(`/api/admin/series/${data.get("serie")}/abrir`).then(async (ok) => {
       if (ok) await cargar();
     });
