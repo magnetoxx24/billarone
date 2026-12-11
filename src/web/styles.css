@@ -558,11 +558,11 @@ input, select {
 
 .tiro {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 4%;
-  height: 40%;
-  opacity: 0;
+  left: 6%;
+  right: 6%;
+  bottom: 3%;
+  height: 34%;
+  opacity: 0.92;
   pointer-events: none;
   z-index: 0;
 }
@@ -588,17 +588,17 @@ input, select {
 }
 
 @keyframes tiro-entra {
-  0% { opacity: 0; transform: translateX(0); }
-  18% { opacity: 0.92; }
-  72% { opacity: 0.92; transform: translateX(8%); }
-  100% { opacity: 0; transform: translateX(14%); }
+  0% { opacity: 0.92; transform: translateX(-8%); }
+  22% { opacity: 1; transform: translateX(0); }
+  70% { opacity: 1; transform: translateX(8%); }
+  100% { opacity: 0.92; transform: translateX(0); }
 }
 
 @keyframes tiro-entra-izq {
-  0% { opacity: 0; transform: translateX(0); }
-  18% { opacity: 0.92; }
-  72% { opacity: 0.92; transform: translateX(-8%); }
-  100% { opacity: 0; transform: translateX(-14%); }
+  0% { opacity: 0.92; transform: translateX(8%); }
+  22% { opacity: 1; transform: translateX(0); }
+  70% { opacity: 1; transform: translateX(-8%); }
+  100% { opacity: 0.92; transform: translateX(0); }
 }
 
 @keyframes taco-va {
