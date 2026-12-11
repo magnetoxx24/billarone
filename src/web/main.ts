@@ -381,6 +381,7 @@ function adminVista(): string {
           <button class="ghost" type="button" data-deshacer="${live.id}">Deshacer</button>
           <button class="ghost" type="button" data-cerrar="${live.id}">Cerrar</button>
         </div>
+        ${live.racks_a + live.racks_b === 0 ? `<button class="texty" type="button" data-sacar="${live.id}">Sacar de la mesa</button>` : ""}
       </div>`
     : "";
   const pedidos = estado!.series.filter((serie) => serie.status === "solicitado");
@@ -431,11 +432,44 @@ function adminVista(): string {
       <button class="ghost" type="submit">Guardar ${esc(nombre(item))}</button>
     </form>`)
     .join("");
+  const etiqueta = (serie: Serie) => {
+    const marca =
+      serie.status === "en_curso"
+        ? "en la mesa"
+        : serie.status === "programado"
+          ? cuando(serie.scheduled_start)
+          : serie.status === "solicitado"
+            ? `pedida ${cuando(serie.proposed_start)}`
+            : serie.status === "finalizado"
+              ? "cerrada"
+              : serie.status === "no_presentado"
+                ? "no presentada"
+                : "sin hora";
+    return `${nombre(jugador(serie.player_a))} – ${nombre(jugador(serie.player_b))} · ${marca}`;
+  };
+  const gestionarLista = [...estado!.series].sort((a, b) => etiqueta(a).localeCompare(etiqueta(b), "es"));
+  const gestionarInicial = live ?? estado!.series.find((serie) => serie.status === "programado") ?? gestionarLista[0];
+  const gestionarHora = gestionarInicial?.scheduled_start || gestionarInicial?.proposed_start || "";
+  const gestionarOpciones = gestionarLista
+    .map((serie) => {
+      const hora = serie.scheduled_start || serie.proposed_start || "";
+      return `<option value="${serie.id}" data-hora="${hora ? esc(toInput(hora)) : ""}" ${serie.id === gestionarInicial?.id ? "selected" : ""}>${esc(etiqueta(serie))}</option>`;
+    })
+    .join("");
   return chrome(
     `${scorer}
     <h2>Horas pedidas</h2>${pedidosHtml}
     <h2>Programadas</h2>${progHtml || `<p class="meta" style="padding:0 16px">Todavía no hay horario firme.</p>`}
     <form class="block" id="abrir"><label>Abrir en la mesa<select name="serie">${abrirOpciones}</select></label><button class="btn" type="submit">Abrir</button></form>
+    <h2>Programar, mover o cancelar</h2>
+    <form class="block" id="gestionar">
+      <label>Serie<select name="serie" id="gestionar-serie">${gestionarOpciones}</select></label>
+      <label>Día y hora<input type="datetime-local" name="start" id="gestionar-hora" value="${gestionarHora ? esc(toInput(gestionarHora)) : ""}" required></label>
+      <button class="btn" type="submit">Programar o mover</button>
+      <button class="ghost" type="button" id="cancelar-serie">Cancelar la hora</button>
+      <button class="ghost" type="button" id="sacar-serie">Sacar de la mesa</button>
+      <button class="texty" type="button" id="eliminar-serie">Eliminar la serie</button>
+    </form>
     <h2>Torneo</h2>
     <form class="block" id="torneo">
       <label>Nombre<input name="name" value="${esc(torneo.name)}" required></label>
@@ -606,7 +640,20 @@ app.addEventListener("click", (event) => {
     });
     return;
   }
-  const id = rack || deshacer || cerrar || aprobar || rechazar || abrir;
+  if (target.id === "cancelar-serie" || target.id === "sacar-serie" || target.id === "eliminar-serie") {
+    const select = document.getElementById("gestionar-serie") as HTMLSelectElement | null;
+    if (!select?.value) return;
+    if (target.id === "eliminar-serie" && !window.confirm("¿Eliminar esta serie del rol?")) return;
+    const accion = target.id === "cancelar-serie" ? "cancelar" : target.id === "sacar-serie" ? "sacar" : "eliminar";
+    void post(`/api/admin/series/${select.value}/${accion}`).then(async (data) => {
+      if (!data) return;
+      note = accion === "eliminar" ? "Serie eliminada" : accion === "sacar" ? "Serie fuera de la mesa" : "Hora cancelada";
+      await cargar();
+    });
+    return;
+  }
+  const sacar = target.dataset.sacar;
+  const id = rack || deshacer || cerrar || aprobar || rechazar || abrir || sacar;
   if (!id) return;
   const path = rack
     ? `/api/admin/series/${rack}/rack`
@@ -618,7 +665,9 @@ app.addEventListener("click", (event) => {
           ? `/api/admin/series/${aprobar}/programar`
           : rechazar
             ? `/api/admin/series/${rechazar}/rechazar`
-            : `/api/admin/series/${abrir}/abrir`;
+            : sacar
+              ? `/api/admin/series/${sacar}/sacar`
+              : `/api/admin/series/${abrir}/abrir`;
   const body = rack ? { winnerId: Number(target.dataset.winner) } : undefined;
   void post(path, body).then(async (data) => {
     if (data) await cargar();
@@ -627,6 +676,11 @@ app.addEventListener("click", (event) => {
 
 app.addEventListener("change", (event) => {
   const select = event.target as HTMLSelectElement;
+  if (select.id === "gestionar-serie") {
+    const hora = document.getElementById("gestionar-hora") as HTMLInputElement | null;
+    if (hora) hora.value = select.selectedOptions[0]?.dataset.hora ?? "";
+    return;
+  }
   if (select.id === "resultado") {
     const option = select.selectedOptions[0];
     const ganaA = document.getElementById("gana-a");
@@ -677,7 +731,16 @@ app.addEventListener("submit", (event) => {
     });
     return;
   }
-  if (form.id === "abrir") {
+  if (form.id === "gestionar") {
+    void post(`/api/admin/series/${data.get("serie")}/programar`, {
+      start: fromInput(String(data.get("start") ?? "")),
+    }).then(async (ok) => {
+      if (!ok) return;
+      note = "Hora guardada";
+      await cargar();
+    });
+    return;
+  }
     void post(`/api/admin/series/${data.get("serie")}/abrir`).then(async (ok) => {
       if (ok) await cargar();
     });

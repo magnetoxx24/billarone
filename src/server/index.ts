@@ -451,11 +451,12 @@ app.post("/api/admin/series/:id/programar", async (req, reply) => {
   const id = Number((req.params as { id: string }).id);
   const serie = serieOr404(id, reply);
   if (!serie) return;
-  if (serie.status === "en_curso" || serie.status === "finalizado" || serie.status === "no_presentado") {
-    return reply.code(409).send({ error: "Esa serie ya no se puede mover de hora" });
+  const racks = serie.racks_a + serie.racks_b;
+  if ((serie.status === "finalizado" || serie.status === "no_presentado") && racks > 0) {
+    return reply.code(409).send({ error: "Quita el resultado antes de mover esta serie" });
   }
   const body = bodyOf(req);
-  const start = typeof body.start === "string" ? body.start : serie.proposed_start;
+  const start = typeof body.start === "string" && body.start ? body.start : serie.proposed_start;
   if (!start) return reply.code(400).send({ error: "Elige día y hora" });
   const when = new Date(start);
   if (Number.isNaN(when.getTime())) return reply.code(400).send({ error: "Elige día y hora" });
@@ -465,11 +466,64 @@ app.post("/api/admin/series/:id/programar", async (req, reply) => {
     return reply.code(400).send({ error: "Esa hora queda fuera de las fechas del torneo" });
   }
   if (overlaps(iso, id)) return reply.code(409).send({ error: "La mesa ya está ocupada a esa hora" });
+  if (serie.status === "en_curso") {
+    run("UPDATE serie SET scheduled_start = ? WHERE id = ?", iso, id);
+  } else {
+    run(
+      "UPDATE serie SET status = 'programado', scheduled_start = ?, proposed_start = NULL, winner_id = NULL WHERE id = ?",
+      iso,
+      id,
+    );
+  }
+  return estado();
+});
+
+app.post("/api/admin/series/:id/cancelar", async (req, reply) => {
+  if (!requireAdmin(req, reply)) return;
+  const id = Number((req.params as { id: string }).id);
+  const serie = serieOr404(id, reply);
+  if (!serie) return;
+  if (serie.racks_a + serie.racks_b > 0) {
+    return reply.code(409).send({ error: "Hay racks anotados. Deshazlos antes de cancelar la hora" });
+  }
+  if (serie.status === "finalizado") {
+    return reply.code(409).send({ error: "Quita el resultado antes de cancelar la serie" });
+  }
   run(
-    "UPDATE serie SET status = 'programado', scheduled_start = ?, proposed_start = NULL WHERE id = ?",
-    iso,
+    "UPDATE serie SET status = 'pendiente', proposed_start = NULL, scheduled_start = NULL, winner_id = NULL WHERE id = ?",
     id,
   );
+  return estado();
+});
+
+app.post("/api/admin/series/:id/sacar", async (req, reply) => {
+  if (!requireAdmin(req, reply)) return;
+  const id = Number((req.params as { id: string }).id);
+  const serie = serieOr404(id, reply);
+  if (!serie) return;
+  if (serie.status !== "en_curso") {
+    return reply.code(409).send({ error: "Esa serie no está en la mesa" });
+  }
+  if (serie.racks_a + serie.racks_b > 0) {
+    return reply.code(409).send({ error: "Deshaz los racks antes de sacarla de la mesa" });
+  }
+  const status = serie.scheduled_start ? "programado" : "pendiente";
+  run("UPDATE serie SET status = ?, winner_id = NULL WHERE id = ?", status, id);
+  return estado();
+});
+
+app.post("/api/admin/series/:id/eliminar", async (req, reply) => {
+  if (!requireAdmin(req, reply)) return;
+  const id = Number((req.params as { id: string }).id);
+  const serie = serieOr404(id, reply);
+  if (!serie) return;
+  if (serie.racks_a + serie.racks_b > 0) {
+    return reply.code(409).send({ error: "Tiene racks anotados. Deshazlos antes de eliminarla" });
+  }
+  tx(() => {
+    run("DELETE FROM rack WHERE serie_id = ?", id);
+    run("DELETE FROM serie WHERE id = ?", id);
+  });
   return estado();
 });
 
