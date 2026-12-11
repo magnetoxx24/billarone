@@ -717,10 +717,29 @@ input, select {
 
 .split.cerrado .mitad.gano { animation: gano-brilla 1.15s ease-out both; }
 
+.split.cerrado .corona {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 8;
+  width: max-content;
+  max-width: min(86vw, 640px);
+  padding: 14px 28px;
+  font-size: clamp(22px, 4vw, 36px);
+  animation-duration: 1.05s;
+  animation-iteration-count: 2;
+}
+
+.split.cerrado .corona::before,
+.split.cerrado .fuegos i,
+.split.cerrado .mitad.gano {
+  animation-iteration-count: 2;
+}
+
 @keyframes corona-sale {
-  0% { transform: scale(0.25); opacity: 0; }
-  62% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0; }
+  62% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
 
 @keyframes anillo {
@@ -937,6 +956,15 @@ html.acostado .sheet.en-juego .circulo {
   margin: 0;
   transform: translate(-50%, -50%);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+html.acostado .sheet.en-juego .split.cerrado .circulo {
+  position: static;
+  z-index: auto;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

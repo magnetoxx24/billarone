@@ -266,6 +266,25 @@ function balance(id: number): string {
   return `${veces(won, "ganada", "ganadas")}, ${veces(lost, "perdida", "perdidas")}`;
 }
 
+const VISTA_GANADOR = "billar-celebrada";
+let fiestaId = 0;
+
+function ganadorVisto(id: number): boolean {
+  try {
+    return sessionStorage.getItem(VISTA_GANADOR) === String(id);
+  } catch {
+    return false;
+  }
+}
+
+function marcarGanadorVisto(id: number) {
+  try {
+    sessionStorage.setItem(VISTA_GANADOR, String(id));
+  } catch {
+    /* la pantalla sigue aunque el navegador bloquee el almacenamiento */
+  }
+}
+
 function serieEnTablero(): { serie: Serie; viva: boolean } | null {
   const live = estado!.series.find((serie) => serie.status === "en_curso");
   if (live) return { serie: live, viva: true };
@@ -280,7 +299,22 @@ function serieEnTablero(): { serie: Serie; viva: boolean } | null {
     return !serie.scheduled_start || claveDia(serie.scheduled_start) === hoy;
   });
   cerradas.sort((a, b) => (ultimo.get(b.id) ?? 0) - (ultimo.get(a.id) ?? 0));
-  return cerradas[0] ? { serie: cerradas[0], viva: false } : null;
+  const ultima = cerradas[0];
+  if (!ultima || ganadorVisto(ultima.id)) return null;
+  return { serie: ultima, viva: false };
+}
+
+function prepararFiesta() {
+  const puesta = serieEnTablero();
+  if (!puesta || puesta.viva || fiestaId === puesta.serie.id) return;
+  const id = puesta.serie.id;
+  fiestaId = id;
+  window.setTimeout(() => {
+    if (fiestaId !== id) return;
+    marcarGanadorVisto(id);
+    fiestaId = 0;
+    dibujar();
+  }, 2400);
 }
 
 function fuegos(): string {
@@ -672,6 +706,7 @@ function dibujar() {
   app.classList.toggle("en-juego", enJuego);
   void mantenerPantalla(enJuego);
   celebrarTiro();
+  if (route.name === "pizarra" || route.name === "admin") prepararFiesta();
   if (pedirOperador) {
     pedirOperador = false;
     document.querySelector<HTMLInputElement>("#login-operador input")?.focus();
