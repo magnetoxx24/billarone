@@ -613,7 +613,6 @@ input, select {
 }
 
 .franja {
-  position: relative;
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
@@ -889,8 +888,13 @@ html.acostado .sheet.en-juego .mitad.verde {
 
 html.acostado .sheet.en-juego .franja {
   grid-area: 2 / 1 / 3 / 3;
-  flex-wrap: nowrap;
-  padding: 6px 12px;
+  justify-content: center;
+  padding: 6px 12px 8px;
+}
+
+html.acostado .sheet.en-juego .corona {
+  font-size: clamp(20px, 4.2vh, 28px);
+  padding: 8px 28px;
 }
 
 html.acostado .sheet.en-juego .cinta {
@@ -903,7 +907,12 @@ html.acostado .sheet.en-juego .split:not(.con-franja) .cinta {
   grid-area: 2 / 1 / 3 / 3;
 }
 
-html.acostado .sheet.en-juego .casillas { flex-wrap: nowrap; }
+html.acostado .sheet.en-juego .casillas {
+  flex: 1 1 100%;
+  justify-content: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
 
 html.acostado .sheet.en-juego .nombre { font-size: clamp(28px, 6vh, 44px); }
 
@@ -913,7 +922,7 @@ html.acostado .sheet.en-juego .circulo {
   position: absolute;
   left: 50%;
   top: 42%;
-  z-index: 2;
+  z-index: 5;
   width: 52px;
   height: 52px;
   margin: 0;
