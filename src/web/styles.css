@@ -308,6 +308,57 @@ h2 {
   font-size: 15px;
 }
 
+.tabla-wrap {
+  margin: 0 16px 12px;
+  overflow-x: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla th {
+  text-align: left;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 12px 8px 8px 18px;
+}
+
+.tabla td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.tabla td:first-child,
+.tabla th:first-child { padding-left: 18px; }
+
+.tabla th:last-child,
+.tabla td:last-child {
+  width: 1%;
+  padding-right: 14px;
+  white-space: nowrap;
+}
+
+.tabla input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 15px;
+}
+
+.tabla .ghost,
+.tabla .ok {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 
 input, select {

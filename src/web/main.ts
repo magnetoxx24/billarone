@@ -435,11 +435,14 @@ function adminVista(): string {
       </div>`
     : "";
   const jugadores = estado!.jugadores
-    .map((item) => `<form class="block" data-jugador-edit="${item.id}">
-      <label>Nombre<input name="name" value="${esc(item.name)}"></label>
-      <label>Apodo<input name="nickname" value="${esc(item.nickname ?? "")}"></label>
-      <button class="ghost" type="submit">Guardar ${esc(nombre(item))}</button>
-    </form>`)
+    .map((item) => `<tr>
+      <td><input form="jugador-${item.id}" name="name" value="${esc(item.name)}" aria-label="Nombre de ${esc(nombre(item))}" autocomplete="off"></td>
+      <td><input form="jugador-${item.id}" name="nickname" value="${esc(item.nickname ?? "")}" aria-label="Apodo de ${esc(nombre(item))}" autocomplete="off"></td>
+      <td><button class="ghost" form="jugador-${item.id}" type="submit">Guardar</button></td>
+    </tr>`)
+    .join("");
+  const formsJugador = estado!.jugadores
+    .map((item) => `<form id="jugador-${item.id}" data-jugador-edit="${item.id}" hidden></form>`)
     .join("");
   const etiqueta = (serie: Serie) => {
     const marca =
@@ -493,12 +496,21 @@ function adminVista(): string {
     </form>
     ${resultado}
     <h2>Jugadores</h2>
-    <form class="block" id="nuevo">
-      <label>Nombre<input name="name"></label>
-      <label>Apodo<input name="nickname"></label>
-      <button class="ok" type="submit">Agregar jugador</button>
-    </form>
-    ${jugadores}
+    <div class="tabla-wrap">
+      <table class="tabla">
+        <thead><tr><th>Nombre</th><th>Apodo</th><th></th></tr></thead>
+        <tbody>
+          ${jugadores}
+          <tr>
+            <td><input form="nuevo" name="name" placeholder="Nombre" aria-label="Nombre del jugador nuevo" autocomplete="off"></td>
+            <td><input form="nuevo" name="nickname" placeholder="Apodo" aria-label="Apodo del jugador nuevo" autocomplete="off"></td>
+            <td><button class="ok" form="nuevo" type="submit">Agregar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <form id="nuevo" hidden></form>
+    ${formsJugador}
     <div class="block"><button class="ghost" type="button" id="rol">Completar el rol</button><button class="texty" type="button" id="salir">Salir</button></div>`,
     "admin",
   );
