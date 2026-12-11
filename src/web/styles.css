@@ -742,6 +742,7 @@ input, select {
   .corona,
   .corona::before,
   .fuegos i,
+  .cinta-pista,
   .split.cerrado .mitad.gano { animation: none; }
 }
 
@@ -760,10 +761,13 @@ input, select {
 }
 
 .cinta {
+  position: relative;
+  z-index: 6;
   margin: 0;
-  min-height: 34px;
+  height: 36px;
+  min-height: 36px;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   overflow: hidden;
   background: #fff;
   color: #111;
@@ -787,20 +791,23 @@ input, select {
 .cinta-ventana {
   flex: 1;
   min-width: 0;
+  height: 100%;
   overflow: hidden;
+  display: flex;
+  align-items: center;
 }
 
 .cinta-pista {
-  display: inline-block;
-  padding: 6px 0;
-  padding-left: 100%;
+  display: block;
+  flex: none;
   white-space: nowrap;
-  animation: cinta-corre 16s linear infinite;
+  line-height: 1;
+  will-change: transform;
 }
 
 @keyframes cinta-corre {
-  from { transform: translateX(0); }
-  to { transform: translateX(-100%); }
+  from { transform: translate3d(var(--cinta-desde), 0, 0); }
+  to { transform: translate3d(var(--cinta-hasta), 0, 0); }
 }
 
 .bajo-split { margin: 10px 16px 0; text-align: center; }
@@ -860,6 +867,8 @@ input, select {
 html.acostado .sheet.en-juego {
   width: 100%;
   max-width: none;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 html.acostado .sheet.en-juego .top,
@@ -899,8 +908,8 @@ html.acostado .sheet.en-juego .corona {
 
 html.acostado .sheet.en-juego .cinta {
   grid-area: 3 / 1 / 4 / 3;
-  min-height: 32px;
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  height: calc(36px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 html.acostado .sheet.en-juego .split:not(.con-franja) .cinta {

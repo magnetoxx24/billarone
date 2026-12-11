@@ -128,8 +128,17 @@ function frasesCinta(actual: Serie): string[] {
   ];
 }
 
-function ritmoCinta(nodo: HTMLElement, texto: string) {
-  nodo.style.animationDuration = `${Math.max(16, Math.round(texto.length / 3))}s`;
+function ritmoCinta(nodo: HTMLElement) {
+  const ventana = nodo.parentElement;
+  if (!ventana) return;
+  nodo.style.animation = "none";
+  const desde = ventana.clientWidth;
+  const hasta = -Math.ceil(nodo.scrollWidth);
+  const segundos = Math.max(12, Math.round((desde - hasta) / 80));
+  nodo.style.setProperty("--cinta-desde", `${desde}px`);
+  nodo.style.setProperty("--cinta-hasta", `${hasta}px`);
+  void nodo.offsetWidth;
+  nodo.style.animation = `cinta-corre ${segundos}s linear 1 both`;
 }
 
 function cuando(iso: string | null): string {
@@ -323,7 +332,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     : "";
   const frases = corto ? [] : frasesCinta(serie);
   const cinta = frases.length
-    ? `<p class="cinta"><span class="cinta-marca">${bolaOcho}<span>Billar</span></span><span class="cinta-ventana"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></span></p>`
+    ? `<p class="cinta" aria-hidden="true"><span class="cinta-marca">${bolaOcho}<span>Billar</span></span><span class="cinta-ventana"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></span></p>`
     : "";
   return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
 }
@@ -658,7 +667,7 @@ function dibujar() {
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   app.innerHTML = body;
   const pista = document.getElementById("cinta-texto");
-  if (pista) ritmoCinta(pista, pista.textContent ?? "");
+  if (pista) ritmoCinta(pista);
   const enJuego = route.name === "pizarra" && body.includes('class="split');
   app.classList.toggle("en-juego", enJuego);
   void mantenerPantalla(enJuego);
@@ -1004,16 +1013,16 @@ setInterval(() => {
   void cargar(true).catch(() => undefined);
 }, 3000);
 
-app.addEventListener("animationiteration", (event) => {
+app.addEventListener("animationend", (event) => {
   const nodo = event.target;
   if (!(nodo instanceof HTMLElement) || nodo.id !== "cinta-texto") return;
+  if (event.animationName !== "cinta-corre" || event.elapsedTime < 1) return;
   const puesta = estado ? serieEnTablero() : null;
   if (!puesta) return;
   const frases = frasesCinta(puesta.serie);
   cintaPaso = (cintaPaso + 1) % frases.length;
-  const texto = frases[cintaPaso] ?? "";
-  nodo.textContent = texto;
-  ritmoCinta(nodo, texto);
+  nodo.textContent = frases[cintaPaso] ?? "";
+  ritmoCinta(nodo);
 });
 
 document.addEventListener("visibilitychange", () => {
