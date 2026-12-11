@@ -76,6 +76,12 @@ function linea(p: Jugador): string {
   return nick ? `${esc(nombre(p))} (${esc(nick)})` : esc(nombre(p));
 }
 
+function cartel(p: Jugador): string {
+  const nick = apodo(p);
+  if (nick) return nick;
+  return nombre(p).split(/\s+/)[0] || nombre(p);
+}
+
 function cuando(iso: string | null): string {
   if (!iso) return "";
   return new Intl.DateTimeFormat("es-DO", {
@@ -219,8 +225,8 @@ function serieEnTablero(): { serie: Serie; viva: boolean } | null {
 function tablero(serie: Serie, viva: boolean, corto = false): string {
   const a = jugador(serie.player_a);
   const b = jugador(serie.player_b);
-  const mitad = (lado: "azul" | "verde", persona: Jugador, racks: number, gano: boolean) => {
-    const cuerpo = `<span class="nombre">${esc(nombre(persona))}${apodo(persona) ? ` (${esc(apodo(persona))})` : ""}</span><span class="puntos">${racks}</span>`;
+  const mitad = (lado: "azul" | "rojo", persona: Jugador, racks: number, gano: boolean) => {
+    const cuerpo = `<span class="nombre">${esc(cartel(persona))}</span><span class="puntos">${racks}</span>`;
     const tacto = viva && enMesa()
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
@@ -232,14 +238,14 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const casillas = jugados
     .map((rack) => {
       const deA = rack.winner_id === a.id;
-      return `<li class="${deA ? "azul" : "verde"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
+      return `<li class="${deA ? "azul" : "rojo"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
     })
     .join("");
   const deshacer = enMesa() && jugados.length > 0
     ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
     : "";
   const corona = !viva && serie.winner_id
-    ? `<p class="corona">Ganó ${esc(nombre(jugador(serie.winner_id)))}</p>`
+    ? `<p class="corona">Ganó ${esc(cartel(jugador(serie.winner_id)))}</p>`
     : "";
   const franja = casillas || corona
     ? `<div class="franja">${corona}<ol class="casillas" aria-label="Racks jugados, en orden">${casillas}</ol>${deshacer}</div>`
@@ -247,7 +253,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const sacar = viva && enMesa() && jugados.length === 0
     ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
     : "";
-  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("rojo", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
 }
 
 function pizarra(): string {
