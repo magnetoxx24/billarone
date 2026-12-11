@@ -209,31 +209,30 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     const tacto = viva && admin
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
-    const suyos = estado!.racks
-      .filter((rack) => rack.serie_id === serie.id && rack.winner_id === persona.id)
-      .sort((x, y) => x.n - y.n);
-    const pips = suyos.length
-      ? `<div class="pips">${suyos
-          .map((rack) => `<button class="pip" type="button" aria-label="Rack ${rack.n}, lo ganó ${esc(nombre(persona))}">${rack.n}</button>`)
-          .join("")}</div>`
-      : "";
-    const clase = `mitad ${lado}${gano ? " gano" : ""}`;
-    return lado === "azul"
-      ? `<div class="${clase}">${pips}${tacto}</div>`
-      : `<div class="${clase}">${tacto}${pips}</div>`;
+    return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}</div>`;
   };
-  const racks = serie.racks_a + serie.racks_b;
-  const deshacer = admin && racks > 0
-    ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
+  const jugados = estado!.racks
+    .filter((rack) => rack.serie_id === serie.id)
+    .sort((x, y) => x.n - y.n);
+  const casillas = jugados
+    .map((rack) => {
+      const deA = rack.winner_id === a.id;
+      return `<li class="${deA ? "azul" : "verde"}" aria-label="Rack ${rack.n}, ${esc(nombre(jugador(rack.winner_id)))}">${rack.n}</li>`;
+    })
+    .join("");
+  const deshacer = admin && jugados.length > 0
+    ? `<button class="circulo" type="button" data-corregir="${serie.id}" aria-label="Deshacer el último rack"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>`
     : "";
   const corona = !viva && serie.winner_id
     ? `<p class="corona">Ganó ${esc(nombre(jugador(serie.winner_id)))}</p>`
     : "";
-  const eje = corona || deshacer ? `<div class="eje">${corona}${deshacer}</div>` : "";
-  const sacar = viva && admin && racks === 0
+  const franja = casillas || corona
+    ? `<div class="franja">${corona}<ol class="casillas" aria-label="Racks jugados, en orden">${casillas}</ol>${deshacer}</div>`
+    : "";
+  const sacar = viva && admin && jugados.length === 0
     ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
     : "";
-  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${eje}</section>${sacar}`;
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
 }
 
 function pizarra(): string {
