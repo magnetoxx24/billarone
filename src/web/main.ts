@@ -47,7 +47,7 @@ let anotando = false;
 let cintaPaso = 0;
 let marco: { id: number; a: number; b: number } | null = null;
 
-const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 360 150"><g fill="currentColor"><rect x="18" y="104" width="324" height="10" rx="3"/><rect x="42" y="114" width="10" height="26" rx="2"/><rect x="300" y="114" width="10" height="26" rx="2"/><circle class="tiro-bola" cx="278" cy="88" r="16"/><rect class="tiro-taco" x="122" y="82" width="140" height="8" rx="4"/><circle cx="86" cy="40" r="18"/><path d="M74 56c22 4 46 16 64 26l-8 12c-16-8-40-20-60-26 2 8 2 20 8 32l-16 6c-10-16-10-34-6-48 4-2 12-4 18-2z"/><path d="M68 74 54 104h20l16-26z"/><path d="M102 82 116 104h20l-18-28z"/><path d="M124 78 156 86l-4 12-32-8z"/></g></svg></span>`;
+const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 400 160"><g fill="currentColor"><rect x="168" y="108" width="214" height="12" rx="3"/><rect x="186" y="120" width="10" height="28" rx="2"/><rect x="354" y="120" width="10" height="28" rx="2"/><circle class="tiro-bola" cx="338" cy="94" r="14"/><rect class="tiro-taco" x="124" y="90" width="198" height="7" rx="3.5"/><circle cx="86" cy="48" r="15"/><path d="M74 62c28 6 52 16 70 24l-6 11c-16-6-40-16-66-22-2 12-6 30-4 46l-16 2c-4-20-2-42 2-56 6-2 14-5 20-5z"/><path d="M70 86 48 146h18l20-52z"/><path d="M96 92 118 146h18L112 88z"/></g></svg></span>`;
 let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
 
 const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
