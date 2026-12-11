@@ -276,15 +276,15 @@ function serieEnTablero(): { serie: Serie; viva: boolean } | null {
 
 function fuegos(): string {
   const colores = ["#fff", "#ff4d1c", "#ff2f86", "#ffe566", "#3a4f9c", "#7dae3a"];
-  const piezas = Array.from({ length: 22 }, (_, i) => {
-    const ang = (Math.PI * 2 * i) / 22;
-    const dist = 48 + (i % 5) * 18;
+  const piezas = Array.from({ length: 28 }, (_, i) => {
+    const ang = (Math.PI * 2 * i) / 28;
+    const dist = 110 + (i % 6) * 32;
     const x = Math.round(Math.cos(ang) * dist);
-    const y = Math.round(Math.sin(ang) * dist * 0.9);
+    const y = Math.round(Math.sin(ang) * dist);
     const color = colores[i % colores.length];
-    const delay = ((i % 4) * 0.045).toFixed(2);
-    const ancho = i % 2 === 0 ? 7 : 12;
-    const alto = i % 3 === 0 ? 12 : 7;
+    const delay = ((i % 5) * 0.04).toFixed(2);
+    const ancho = 10 + (i % 3) * 4;
+    const alto = i % 2 === 0 ? ancho : Math.round(ancho * 0.55);
     return `<i style="--x:${x}px;--y:${y}px;--c:${color};--d:${delay}s;width:${ancho}px;height:${alto}px"></i>`;
   }).join("");
   return `<span class="fuegos" aria-hidden="true">${piezas}</span>`;

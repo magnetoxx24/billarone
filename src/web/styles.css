@@ -709,10 +709,10 @@ input, select {
   position: absolute;
   left: 50%;
   top: 50%;
-  margin: -4px;
-  border-radius: 2px;
+  margin: -6px;
+  border-radius: 3px;
   background: var(--c, #fff);
-  animation: chispa 0.95s ease-out both;
+  animation: chispa 1.15s ease-out both;
   animation-delay: var(--d, 0s);
 }
 
