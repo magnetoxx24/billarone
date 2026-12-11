@@ -44,6 +44,10 @@ let rival = 0;
 let filtro = 0;
 let snapshot = "";
 let anotando = false;
+let cintaPaso = 0;
+let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
+
+const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, (char) =>
@@ -80,6 +84,25 @@ function cartel(p: Jugador): string {
   const nick = apodo(p);
   if (nick) return nick;
   return nombre(p).split(/\s+/)[0] || nombre(p);
+}
+
+function horaCorta(iso: string | null): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("es-DO", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TZ,
+  }).format(new Date(iso));
+}
+
+function frasesCinta(actual: Serie): string[] {
+  const next = estado!.series
+    .filter((serie) => serie.status === "programado" && serie.scheduled_start && serie.id !== actual.id)
+    .sort((a, b) => (a.scheduled_start ?? "").localeCompare(b.scheduled_start ?? ""))[0];
+  const frases = next
+    ? [`Siguiente · ${cartel(jugador(next.player_a))} y ${cartel(jugador(next.player_b))} · ${horaCorta(next.scheduled_start)}`]
+    : [];
+  return [...frases, ...PATROCINIOS];
 }
 
 function cuando(iso: string | null): string {
@@ -253,7 +276,11 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const sacar = viva && enMesa() && jugados.length === 0
     ? `<p class="bajo-split"><button class="texty" type="button" data-sacar="${serie.id}">Sacar de la mesa</button></p>`
     : "";
-  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}</section>${sacar}`;
+  const frases = corto ? [] : frasesCinta(serie);
+  const cinta = frases.length
+    ? `<p class="cinta"><span id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></p>`
+    : "";
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
 }
 
 function pizarra(): string {
@@ -585,7 +612,9 @@ function dibujar() {
               : pizarra();
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
   app.innerHTML = body;
-  app.classList.toggle("en-juego", route.name === "pizarra" && body.includes('class="split'));
+  const enJuego = route.name === "pizarra" && body.includes('class="split');
+  app.classList.toggle("en-juego", enJuego);
+  void mantenerPantalla(enJuego);
   if (pedirOperador) {
     pedirOperador = false;
     document.querySelector<HTMLInputElement>("#login-operador input")?.focus();
@@ -857,6 +886,25 @@ app.addEventListener("submit", (event) => {
   }
 });
 
+async function mantenerPantalla(activa: boolean) {
+  const nav = navigator as Navigator & {
+    wakeLock?: { request: (tipo: "screen") => Promise<{ released: boolean; release: () => Promise<void> }> };
+  };
+  if (!nav.wakeLock) return;
+  if (!activa) {
+    const actual = pantalla;
+    pantalla = null;
+    if (actual && !actual.released) await actual.release().catch(() => undefined);
+    return;
+  }
+  if (pantalla && !pantalla.released) return;
+  try {
+    pantalla = await nav.wakeLock.request("screen");
+  } catch {
+    pantalla = null;
+  }
+}
+
 function postura() {
   const tipo = screen.orientation?.type ?? "";
   document.documentElement.classList.toggle("acostado", tipo.startsWith("landscape") || window.innerWidth > window.innerHeight);
@@ -888,3 +936,24 @@ setInterval(() => {
   if (document.visibilityState !== "visible" || !estado) return;
   void cargar(true).catch(() => undefined);
 }, 3000);
+
+setInterval(() => {
+  const nodo = document.getElementById("cinta-texto");
+  const puesta = estado ? serieEnTablero() : null;
+  if (!nodo || !puesta) return;
+  const frases = frasesCinta(puesta.serie);
+  if (!frases.length) return;
+  cintaPaso = (cintaPaso + 1) % frases.length;
+  nodo.textContent = frases[cintaPaso] ?? "";
+}, 4000);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && app.classList.contains("en-juego")) {
+    pantalla = null;
+    void mantenerPantalla(true);
+  }
+});
+
+app.addEventListener("pointerdown", () => {
+  if (app.classList.contains("en-juego")) void mantenerPantalla(true);
+});

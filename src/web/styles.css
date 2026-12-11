@@ -637,6 +637,19 @@ input, select {
   place-items: center;
 }
 
+.cinta {
+  margin: 0;
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 6px 16px;
+  background: #fff;
+  color: #111;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .bajo-split { margin: 10px 16px 0; text-align: center; }
 
 @media (min-width: 700px) {
@@ -702,11 +715,12 @@ html.acostado .sheet.en-juego .nav { display: none; }
 html.acostado .sheet.en-juego main { padding: 0; }
 
 html.acostado .sheet.en-juego .split,
-html.acostado .sheet.en-juego .split.con-franja {
+html.acostado .sheet.en-juego .split.con-franja,
+html.acostado .sheet.en-juego .split.con-cinta {
   height: 100dvh;
   min-height: 100dvh;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
 html.acostado .sheet.en-juego .mitad.azul {
@@ -723,6 +737,16 @@ html.acostado .sheet.en-juego .franja {
   grid-area: 2 / 1 / 3 / 3;
   flex-wrap: nowrap;
   padding: 6px 12px;
+}
+
+html.acostado .sheet.en-juego .cinta {
+  grid-area: 3 / 1 / 4 / 3;
+  min-height: 32px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+html.acostado .sheet.en-juego .split:not(.con-franja) .cinta {
+  grid-area: 2 / 1 / 3 / 3;
 }
 
 html.acostado .sheet.en-juego .casillas { flex-wrap: nowrap; }
