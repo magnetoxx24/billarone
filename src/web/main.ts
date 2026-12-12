@@ -42,6 +42,7 @@ let note = "";
 let foco = 0;
 let rival = 0;
 let filtro = 0;
+let gestionId = 0;
 let snapshot = "";
 let anotando = false;
 let cintaPaso = 0;
@@ -174,7 +175,11 @@ function toInput(iso: string): string {
 }
 
 function fromInput(value: string): string {
-  return new Date(`${value}:00-04:00`).toISOString();
+  const limpio = value.trim().replace(" ", "T").slice(0, 16);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(limpio)) return "";
+  const fecha = new Date(`${limpio}:00-04:00`);
+  if (Number.isNaN(fecha.getTime())) return "";
+  return fecha.toISOString();
 }
 
 function icon(path: string): string {
@@ -556,8 +561,8 @@ function adminVista(): string {
     .map((serie) => `<article class="cita">
         <div>
           <p class="cita-hora">${esc(cuando(serie.scheduled_start))}</p>
-          <p class="cita-a">${esc(nombre(jugador(serie.player_a)))}</p>
-          <p class="cita-b">${esc(nombre(jugador(serie.player_b)))}</p>
+          <p class="cita-a">${esc(nombreCinta(jugador(serie.player_a)))}</p>
+          <p class="cita-b">${esc(nombreCinta(jugador(serie.player_b)))}</p>
         </div>
         <button class="btn" type="button" data-abrir="${serie.id}">Abrir</button>
       </article>`)
@@ -609,10 +614,13 @@ function adminVista(): string {
               : serie.status === "no_presentado"
                 ? "no presentada"
                 : "sin hora";
-    return `${nombre(jugador(serie.player_a))} – ${nombre(jugador(serie.player_b))} · ${marca}`;
+    return `${nombreCinta(jugador(serie.player_a))} – ${nombreCinta(jugador(serie.player_b))} · ${marca}`;
   };
   const gestionarLista = [...estado!.series].sort((a, b) => etiqueta(a).localeCompare(etiqueta(b), "es"));
-  const gestionarInicial = live ?? estado!.series.find((serie) => serie.status === "programado") ?? gestionarLista[0];
+  const gestionarInicial =
+    gestionarLista.find((serie) => serie.id === gestionId) ??
+    estado!.series.find((serie) => serie.status === "programado") ??
+    gestionarLista[0];
   const gestionarHora = gestionarInicial?.scheduled_start || gestionarInicial?.proposed_start || "";
   const gestionarOpciones = gestionarLista
     .map((serie) => {
@@ -884,6 +892,7 @@ app.addEventListener("click", (event) => {
 app.addEventListener("change", (event) => {
   const select = event.target as HTMLSelectElement;
   if (select.id === "gestionar-serie") {
+    gestionId = Number(select.value);
     const hora = document.getElementById("gestionar-hora") as HTMLInputElement | null;
     if (hora) hora.value = select.selectedOptions[0]?.dataset.hora ?? "";
     return;
@@ -940,9 +949,15 @@ app.addEventListener("submit", (event) => {
     return;
   }
   if (form.id === "gestionar") {
-    void post(`/api/admin/series/${data.get("serie")}/programar`, {
-      start: fromInput(String(data.get("start") ?? "")),
-    }).then(async (ok) => {
+    const serieId = Number(data.get("serie"));
+    const start = fromInput(String(data.get("start") ?? ""));
+    if (!serieId || !start) {
+      error = "Elige la serie y la hora";
+      dibujar();
+      return;
+    }
+    gestionId = serieId;
+    void post(`/api/admin/series/${serieId}/programar`, { start }).then(async (ok) => {
       if (!ok) return;
       note = "Hora guardada";
       await cargar();
