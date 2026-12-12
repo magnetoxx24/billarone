@@ -372,7 +372,8 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
   const cinta = frases.length
     ? `<p class="cinta" aria-hidden="true"><span class="cinta-marca">${bolaOcho}<span>Billar</span></span><span class="cinta-ventana"><span class="cinta-pista" id="cinta-texto">${esc(frases[cintaPaso % frases.length] ?? "")}</span></span></p>`
     : "";
-  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
+  const vivo = viva ? `<p class="en-vivo">En vivo</p>` : "";
+  return `<section class="split${viva ? "" : " cerrado"}${corto ? " corto" : ""}${franja ? " con-franja" : ""}${cinta ? " con-cinta" : ""}" aria-live="polite">${vivo}${mitad("azul", a, serie.racks_a, !viva && serie.winner_id === a.id)}${franja}${mitad("verde", b, serie.racks_b, !viva && serie.winner_id === b.id)}${cinta}</section>${sacar}`;
 }
 
 function pizarra(): string {
