@@ -577,11 +577,10 @@ input, select {
 .split .mitad.verde { background: #7dae3a; }
 
 .tiro {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: 3%;
-  height: 34%;
+  position: relative;
+  flex: 0 0 auto;
+  width: min(86%, 520px);
+  height: clamp(78px, 16vh, 128px);
   opacity: 1;
   pointer-events: none;
   z-index: 0;
