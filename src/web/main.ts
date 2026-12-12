@@ -47,7 +47,7 @@ let anotando = false;
 let cintaPaso = 0;
 let marco: { id: number; a: number; b: number } | null = null;
 
-const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 520 180"><g fill="currentColor"><rect class="tiro-taco" x="16" y="140" width="360" height="8" rx="4"/><circle class="tiro-bola" cx="430" cy="144" r="22"/><path d="M48 146 82 46l22 12-28 88z"/><path d="M96 52c34-4 52 22 62 48l-20 10C128 82 112 64 98 66z"/><circle cx="186" cy="112" r="26"/><path d="M200 126c46-10 100 0 150 8l-2 14c-48-8-100-16-144-8z"/><path d="M330 130l28-4 4 14-30 3z"/></g></svg></span>`;
+const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 600 200"><g fill="currentColor"><rect class="tiro-taco" x="14" y="156" width="476" height="10" rx="3"/><circle class="tiro-bola" cx="520" cy="161" r="30"/><path d="M46 162 102 34l34 16-42 112z"/><path d="M116 46c44-6 90 16 118 58 6 10-12 18-18 10-22-32-56-56-96-52z"/><circle cx="250" cy="132" r="40"/><path d="M248 118h220c12 0 18 30 4 54H244c-12-10-12-44 4-54z"/><path d="M430 122h55c10 2 12 22-2 26h-53c-8-4-8-22 0-26z"/></g></svg></span>`;
 let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
 
 const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
