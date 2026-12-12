@@ -45,9 +45,6 @@ let filtro = 0;
 let snapshot = "";
 let anotando = false;
 let cintaPaso = 0;
-let marco: { id: number; a: number; b: number } | null = null;
-
-const figuraTiro = `<span class="tiro" aria-hidden="true"><svg class="figura" viewBox="0 0 640 300"><g fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="22" width="604" height="256" rx="36"/><rect x="50" y="54" width="540" height="192" rx="16"/></g><g fill="currentColor"><circle cx="42" cy="46" r="16"/><circle cx="320" cy="34" r="14"/><circle cx="598" cy="46" r="16"/><circle cx="42" cy="254" r="16"/><circle cx="320" cy="266" r="14"/><circle cx="598" cy="254" r="16"/></g><g class="tiro-taco" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"><line x1="118" y1="118" x2="360" y2="96"/><line x1="104" y1="200" x2="372" y2="172"/></g><circle class="tiro-bola" cx="188" cy="158" r="18" fill="none" stroke="currentColor" stroke-width="12"/><path d="M408 150 530 96 530 204 Z" fill="none" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/><g fill="currentColor"><circle cx="440" cy="150" r="12"/><circle cx="468" cy="134" r="12"/><circle cx="468" cy="166" r="12"/><circle cx="496" cy="118" r="12"/><circle cx="496" cy="150" r="12"/><circle cx="496" cy="182" r="12"/></g></svg></span>`;
 let pantalla: { released: boolean; release: () => Promise<void> } | null = null;
 
 const PATROCINIOS = ["ND Technologies DR", "InterneX", "Motopsycho Workshop & Pub"];
@@ -343,7 +340,7 @@ function tablero(serie: Serie, viva: boolean, corto = false): string {
     const tacto = viva && enMesa()
       ? `<button class="tacto" type="button" data-anotar="${serie.id}" data-winner="${persona.id}" aria-label="Rack para ${esc(nombre(persona))}">${cuerpo}</button>`
       : `<div class="tacto">${cuerpo}</div>`;
-    return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}${figuraTiro}</div>`;
+    return `<div class="mitad ${lado}${gano ? " gano" : ""}">${tacto}</div>`;
   };
   const jugados = estado!.racks
     .filter((rack) => rack.serie_id === serie.id)
@@ -707,7 +704,6 @@ function dibujar() {
   const enJuego = route.name === "pizarra" && body.includes('class="split');
   app.classList.toggle("en-juego", enJuego);
   void mantenerPantalla(enJuego);
-  celebrarTiro();
   if (route.name === "pizarra" || route.name === "admin") prepararFiesta();
   if (pedirOperador) {
     pedirOperador = false;
@@ -979,25 +975,6 @@ app.addEventListener("submit", (event) => {
     });
   }
 });
-
-function celebrarTiro() {
-  const puesta = estado ? serieEnTablero() : null;
-  if (!puesta) {
-    marco = null;
-    return;
-  }
-  const actual = { id: puesta.serie.id, a: puesta.serie.racks_a, b: puesta.serie.racks_b };
-  const antes = marco;
-  marco = actual;
-  if (!antes || antes.id !== actual.id) return;
-  const lado = actual.a > antes.a ? "azul" : actual.b > antes.b ? "verde" : "";
-  if (!lado) return;
-  const mitad = app.querySelector(`.split .mitad.${lado}`);
-  if (!(mitad instanceof HTMLElement)) return;
-  mitad.classList.remove("anota");
-  void mitad.offsetWidth;
-  mitad.classList.add("anota");
-}
 
 async function mantenerPantalla(activa: boolean) {
   const nav = navigator as Navigator & {
