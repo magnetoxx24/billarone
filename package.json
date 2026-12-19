@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web \"tsx watch src/server/index.ts\" \"vite --host 0.0.0.0\"",
-    "test": "tsx --test src/server/ranking.test.ts",
+    "test": "tsx --test src/server/*.test.ts",
     "build": "vite build",
     "start": "NODE_ENV=production tsx src/server/index.ts"
   },
