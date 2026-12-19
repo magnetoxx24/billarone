@@ -13,6 +13,14 @@ export type AvisoSerie = {
   correccion: boolean;
 };
 
+export type AvisoInicio = {
+  torneo: string;
+  modalidad: string;
+  sede: string;
+  jugadorA: Jugador;
+  jugadorB: Jugador;
+};
+
 export type GrupoWhatsApp = {
   id: string;
   nombre: string;
@@ -88,6 +96,19 @@ function cartelJugador(jugador: Jugador): string {
   return nick ? `${base} (${nick})` : base;
 }
 
+export function urlPizarra(): string {
+  const configured = env("PUBLIC_URL").replace(/\/$/, "");
+  return configured || "https://billarone.app";
+}
+
+function lineaPizarra(): string {
+  return `Pizarra y resultados: ${urlPizarra()}`;
+}
+
+function detalleTorneo(modalidad: string, sede: string): string {
+  return [modalidad, sede].filter(Boolean).join(" · ");
+}
+
 export function textoAviso(aviso: AvisoSerie): string {
   const lineas = [
     aviso.correccion ? "*Corrección de resultado*" : `*${aviso.torneo}*`,
@@ -98,8 +119,21 @@ export function textoAviso(aviso: AvisoSerie): string {
   } else {
     lineas.push(`contra ${cartelJugador(aviso.rival)}`);
   }
-  const detalle = [aviso.modalidad, aviso.sede].filter(Boolean).join(" · ");
+  const detalle = detalleTorneo(aviso.modalidad, aviso.sede);
   if (detalle) lineas.push(detalle);
+  lineas.push(lineaPizarra());
+  return lineas.join("\n");
+}
+
+export function textoInicioMesa(aviso: AvisoInicio): string {
+  const lineas = [
+    `*${aviso.torneo}*`,
+    "Empieza la mesa",
+    `*${cartelJugador(aviso.jugadorA)}* vs *${cartelJugador(aviso.jugadorB)}*`,
+  ];
+  const detalle = detalleTorneo(aviso.modalidad, aviso.sede);
+  if (detalle) lineas.push(detalle);
+  lineas.push(lineaPizarra());
   return lineas.join("\n");
 }
 

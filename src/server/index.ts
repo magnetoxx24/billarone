@@ -4,7 +4,7 @@ import { join } from "node:path";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
-import { olvidarAviso, sincronizarAvisoSerie } from "./aviso.ts";
+import { olvidarAviso, olvidarAvisoInicio, sincronizarAvisoInicio, sincronizarAvisoSerie } from "./aviso.ts";
 import { all, get, migrate, run, tx } from "./db.ts";
 import { ranking, type Jugador, type Serie } from "./ranking.ts";
 
@@ -290,6 +290,14 @@ async function avisarSerie(id: number) {
   }
 }
 
+async function avisarInicio(id: number) {
+  try {
+    await sincronizarAvisoInicio(id, app.log);
+  } catch (error) {
+    app.log.error({ serieId: id, err: error }, "Falló el aviso de inicio de la mesa");
+  }
+}
+
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
@@ -487,6 +495,7 @@ app.post("/api/series/:id/rack", async (req, reply) => {
   if (limitedRack(req.ip)) return reply.code(429).send({ error: "Espera un momento para anotar otro rack" });
   const id = Number((req.params as { id: string }).id);
   if (!anotarRack(id, Number(bodyOf(req).winnerId), reply)) return;
+  await avisarInicio(id);
   await avisarSerie(id);
   return estado();
 });
@@ -496,6 +505,7 @@ app.post("/api/series/:id/deshacer", async (req, reply) => {
   if (limitedRack(req.ip)) return reply.code(429).send({ error: "Espera un momento para corregir el marcador" });
   const id = Number((req.params as { id: string }).id);
   if (!deshacerRack(id, reply)) return;
+  await avisarInicio(id);
   await avisarSerie(id);
   return estado();
 });
@@ -564,6 +574,7 @@ app.post("/api/admin/series/:id/sacar", async (req, reply) => {
   }
   const status = serie.scheduled_start ? "programado" : "pendiente";
   run("UPDATE serie SET status = ?, winner_id = NULL WHERE id = ?", status, id);
+  olvidarAvisoInicio(id);
   return estado();
 });
 
@@ -577,10 +588,12 @@ app.post("/api/admin/series/:id/eliminar", async (req, reply) => {
   }
   tx(() => {
     run("DELETE FROM aviso_whatsapp WHERE serie_id = ?", id);
+    run("DELETE FROM aviso_inicio_whatsapp WHERE serie_id = ?", id);
     run("DELETE FROM rack WHERE serie_id = ?", id);
     run("DELETE FROM serie WHERE id = ?", id);
   });
   olvidarAviso(id);
+  olvidarAvisoInicio(id);
   return estado();
 });
 
@@ -612,6 +625,7 @@ app.post("/api/admin/series/:id/abrir", async (req, reply) => {
     return reply.code(409).send({ error: "Ya hay una serie en la mesa. Ciérrala antes de abrir otra" });
   }
   run("UPDATE serie SET status = 'en_curso' WHERE id = ?", id);
+  await avisarInicio(id);
   return estado();
 });
 
@@ -619,6 +633,7 @@ app.post("/api/admin/series/:id/rack", async (req, reply) => {
   if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   if (!anotarRack(id, Number(bodyOf(req).winnerId), reply)) return;
+  await avisarInicio(id);
   await avisarSerie(id);
   return estado();
 });
@@ -627,6 +642,7 @@ app.post("/api/admin/series/:id/deshacer", async (req, reply) => {
   if (!requireMesa(req, reply)) return;
   const id = Number((req.params as { id: string }).id);
   if (!deshacerRack(id, reply)) return;
+  await avisarInicio(id);
   await avisarSerie(id);
   return estado();
 });
