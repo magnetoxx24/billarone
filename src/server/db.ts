@@ -83,6 +83,11 @@ export function migrate() {
       rol TEXT PRIMARY KEY,
       password_hash TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS aviso_whatsapp (
+      serie_id INTEGER PRIMARY KEY REFERENCES serie(id),
+      huella TEXT NOT NULL,
+      enviado_at TEXT NOT NULL
+    );
   `);
   const cols = db.prepare("PRAGMA table_info(sesion)").all() as Array<{ name: string }>;
   if (!cols.some((col) => col.name === "role")) {
