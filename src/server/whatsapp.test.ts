@@ -7,6 +7,7 @@ import {
   gruposDesdeRespuesta,
   resolverGrupo,
   textoAviso,
+  textoInicioMesa,
 } from "./whatsapp.ts";
 
 const darwuil = {
@@ -24,26 +25,61 @@ const carlos = {
   active: 1,
 };
 
-test("arma el aviso con ganador, marcador y sede", () => {
-  const texto = textoAviso({
-    torneo: "Torneo de Billar Navidad 2026",
-    modalidad: "Bola 10",
-    sede: "Motopsycho Workshop & Pub",
-    ganador: darwuil,
-    rival: carlos,
-    racksGanador: 11,
-    racksRival: 7,
-    correccion: false,
-  });
-  assert.equal(
-    texto,
-    [
-      "*Torneo de Billar Navidad 2026*",
-      "Ganó *Darwuil Acosta (El Chamo)*",
-      "11 — 7 contra Carlos Castañeda",
-      "Bola 10 · Motopsycho Workshop & Pub",
-    ].join("\n"),
-  );
+test("arma el aviso con ganador, marcador, sede y la pizarra", () => {
+  const previo = process.env.PUBLIC_URL;
+  delete process.env.PUBLIC_URL;
+  try {
+    const texto = textoAviso({
+      torneo: "Torneo de Billar Navidad 2026",
+      modalidad: "Bola 10",
+      sede: "Motopsycho Workshop & Pub",
+      ganador: darwuil,
+      rival: carlos,
+      racksGanador: 11,
+      racksRival: 7,
+      correccion: false,
+    });
+    assert.equal(
+      texto,
+      [
+        "*Torneo de Billar Navidad 2026*",
+        "Ganó *Darwuil Acosta (El Chamo)*",
+        "11 — 7 contra Carlos Castañeda",
+        "Bola 10 · Motopsycho Workshop & Pub",
+        "Pizarra y resultados: https://billarone.app",
+      ].join("\n"),
+    );
+  } finally {
+    if (previo === undefined) delete process.env.PUBLIC_URL;
+    else process.env.PUBLIC_URL = previo;
+  }
+});
+
+test("arma el aviso de inicio de mesa con los dos jugadores y la pizarra", () => {
+  const previo = process.env.PUBLIC_URL;
+  process.env.PUBLIC_URL = "https://billarone.app/";
+  try {
+    const texto = textoInicioMesa({
+      torneo: "Torneo de Billar Navidad 2026",
+      modalidad: "Bola 10",
+      sede: "Motopsycho Workshop & Pub",
+      jugadorA: darwuil,
+      jugadorB: carlos,
+    });
+    assert.equal(
+      texto,
+      [
+        "*Torneo de Billar Navidad 2026*",
+        "Empieza la mesa",
+        "*Darwuil Acosta (El Chamo)* vs *Carlos Castañeda*",
+        "Bola 10 · Motopsycho Workshop & Pub",
+        "Pizarra y resultados: https://billarone.app",
+      ].join("\n"),
+    );
+  } finally {
+    if (previo === undefined) delete process.env.PUBLIC_URL;
+    else process.env.PUBLIC_URL = previo;
+  }
 });
 
 test("encuentra el grupo aunque el nombre venga sin tilde", () => {
